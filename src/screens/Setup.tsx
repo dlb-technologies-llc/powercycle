@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { startCycle } from "../engine/actions";
-import { convert, estimateMax, increment, roundTo } from "../engine/maths";
+import { convert, increment } from "../engine/maths";
 import { lastCycle, suggestMaxes } from "../engine/query";
+import { sampleData } from "../engine/sample";
 import { LIFTS, type Lift, type Maxes, type Unit } from "../engine/types";
 import { prime } from "../programs/prime";
 import { act, clearUndo, getData } from "../store";
-import { Button, NumberRow, Row, Screen, Section, T } from "../ui/core";
+import { Button, NumberRow, Row, Screen, Stack } from "../ui/core";
 
 const NAME: Record<Lift, string> = {
 	squat: "Squat",
@@ -17,32 +18,26 @@ const START: Record<Unit, Maxes> = {
 	lb: { squat: 225, bench: 155, deadlift: 275, press: 95 },
 	kg: { squat: 100, bench: 70, deadlift: 125, press: 42.5 },
 };
-type Entry = { weight: number; reps: number };
 
 export function Setup({ onDone, onBack }: { onDone: () => void; onBack?: () => void }) {
 	const [d] = useState(getData);
 	const [prev] = useState(() => lastCycle(d));
 	const [found] = useState(() => (prev ? suggestMaxes(d, prev) : null));
 	const [unit, setUnit] = useState<Unit>(prev?.unit ?? d.settings.unit);
-	const initial = (u: Unit): Record<Lift, Entry> => {
-		const one = (l: Lift): Entry => ({
-			weight: found && prev ? convert(found[l].suggested, prev.unit, u) : START[u][l],
-			reps: 1,
-		});
+	const initial = (u: Unit): Maxes => {
+		const one = (l: Lift) => (found && prev ? convert(found[l].suggested, prev.unit, u) : START[u][l]);
 		return { squat: one("squat"), bench: one("bench"), deadlift: one("deadlift"), press: one("press") };
 	};
-	const [entry, setEntry] = useState(() => initial(unit));
-	const max = (l: Lift) => roundTo(estimateMax(entry[l].weight, entry[l].reps), increment(unit));
-	const change = (l: Lift, e: Partial<Entry>) => setEntry((x) => ({ ...x, [l]: { ...x[l], ...e } }));
+	const [maxes, setMaxes] = useState(() => initial(unit));
 	const pick = (u: Unit) => {
 		if (u === unit) return;
 		setUnit(u);
-		setEntry(initial(u));
+		setMaxes(initial(u));
 	};
 	const why = (l: Lift) => {
 		const f = found?.[l];
 		if (!f || !prev) return null;
-		if (!f.from) return `No all-out sets last cycle, so this stays at ${f.current} ${prev.unit}.`;
+		if (!f.from) return `No all-out sets last cycle, so it stays at ${f.current} ${prev.unit}.`;
 		const set = `${f.from.weight} × ${f.from.reps}`;
 		return f.suggested > f.current
 			? `Up from ${f.current}, thanks to ${set}.`
@@ -50,60 +45,50 @@ export function Setup({ onDone, onBack }: { onDone: () => void; onBack?: () => v
 				? `Down from ${f.current}. Your best was ${set}.`
 				: `Holding at ${f.current}. Your best was ${set}.`;
 	};
-	const ready = LIFTS.every((l) => max(l) > 0);
+	const ready = LIFTS.every((l) => maxes[l] > 0);
 	const start = () => {
-		if (!ready) return;
-		if (
-			act((x, now) =>
-				startCycle(
-					x,
-					prime,
-					unit,
-					{ squat: max("squat"), bench: max("bench"), deadlift: max("deadlift"), press: max("press") },
-					now,
-				),
-			)
-		) {
+		if (ready && act((x, now) => startCycle(x, prime, unit, maxes, now))) {
 			clearUndo();
 			onDone();
 		}
 	};
+	const sample = () => {
+		if (act((_, now) => sampleData(now))) onDone();
+	};
 	return (
 		<Screen
-			title={prev ? "New maxes" : "What can you lift?"}
-			main={{ label: ready ? "Start cycle" : "Enter all four lifts", onPress: start }}
-			others={onBack ? [{ label: "Back", onPress: onBack }] : []}
+			title={prev ? "Your new maxes" : "Your one-rep maxes"}
+			note={
+				prev
+					? "Worked out from last cycle. Change any that look wrong."
+					: "Four numbers, and your whole cycle is worked out from them."
+			}
+			main={{ label: ready ? "Build my cycle" : "Enter all four lifts", onPress: start }}
+			others={
+				onBack
+					? [{ label: "Back", onPress: onBack }]
+					: prev
+						? []
+						: [{ label: "Look around with sample data", onPress: sample }]
+			}
 		>
-			<T>
-				{prev
-					? "Worked out from last cycle's hardest sets. Change anything that looks wrong."
-					: "Enter a recent hard set for each lift and we'll estimate your max. If you've had time off, go lighter. It adjusts after each cycle."}
-			</T>
 			<Row>
 				<Button label="Pounds" kind={unit === "lb" ? "selected" : "control"} onPress={() => pick("lb")} />
 				<Button label="Kilos" kind={unit === "kg" ? "selected" : "control"} onPress={() => pick("kg")} />
 			</Row>
-			{LIFTS.map((l) => (
-				<Section key={l} title={`${NAME[l]}, ${max(l)} ${unit} max`} note={why(l) ?? undefined}>
+			<Stack gap="xs">
+				{LIFTS.map((l) => (
 					<NumberRow
-						title="Weight"
-						label={`${NAME[l]} weight`}
-						unit={unit}
-						value={entry[l].weight}
+						key={l}
+						title={NAME[l]}
+						note={why(l) ?? undefined}
+						label={`${NAME[l]} max`}
+						value={maxes[l]}
 						step={increment(unit)}
-						onChange={(weight) => change(l, { weight })}
+						onChange={(max) => setMaxes((x) => ({ ...x, [l]: max }))}
 					/>
-					<NumberRow
-						title="Reps"
-						label={`${NAME[l]} reps`}
-						whole
-						value={entry[l].reps}
-						step={1}
-						min={1}
-						onChange={(reps) => change(l, { reps })}
-					/>
-				</Section>
-			))}
+				))}
+			</Stack>
 		</Screen>
 	);
 }
