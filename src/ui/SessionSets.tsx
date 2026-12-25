@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { Pressable, View } from "react-native";
 import { exercisesOf } from "../engine/query";
 import { useData } from "../store";
+import { Stack, T } from "./core";
 import { EditSet } from "./EditSet";
-import { C, Tx } from "./kit";
+import { ChipRow, SetChip } from "./training";
 
 /** Every recorded set of a workout. Tap one to fix it. */
 export function SessionSets({ sessionId }: { sessionId: string }) {
@@ -11,56 +11,45 @@ export function SessionSets({ sessionId }: { sessionId: string }) {
 	const [shown, setShown] = useState<number | null>(null);
 	const [editing, setEditing] = useState<string | null>(null);
 	return (
-		<View style={{ gap: 14 }}>
-			{exercisesOf(d, sessionId).map((e) => (
-				<View key={e.ex} style={{ gap: 6 }}>
-					<Tx bold>{e.name}</Tx>
-					<View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-						{e.sets
-							.filter((s) => s.status !== "skipped" || shown === e.ex)
-							.map((s) => {
-								const text =
-									s.status === "done"
-										? `${s.weight || "BW"} × ${s.reps}`
-										: s.status === "skipped"
-											? "Skipped"
-											: "To do";
-								return (
-									<Pressable
-										key={s.id}
-										role="button"
-										aria-label={`Set ${s.idx + 1}: ${text}`}
-										onPress={() => setEditing(s.id)}
-										style={{
-											minHeight: 44,
-											justifyContent: "center",
-											paddingHorizontal: 10,
-											borderRadius: 10,
-											backgroundColor: s.status === "done" ? C.key : "transparent",
-											borderWidth: s.status === "done" ? 0 : 1.5,
-											borderStyle: "dashed",
-											borderColor: "#8b877b",
-										}}
-									>
-										<Tx soft={s.status !== "done"} size={15}>
-											{text}
-										</Tx>
-									</Pressable>
-								);
-							})}
-						{shown !== e.ex && e.sets.some((s) => s.status === "skipped") ? (
-							<Pressable
-								role="button"
-								onPress={() => setShown(e.ex)}
-								style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 10 }}
-							>
-								<Tx soft size={15}>{`${e.sets.filter((s) => s.status === "skipped").length} skipped`}</Tx>
-							</Pressable>
-						) : null}
-					</View>
-				</View>
-			))}
+		<Stack gap="m">
+			{exercisesOf(d, sessionId).map((e) => {
+				const skipped = e.sets.filter((s) => s.status === "skipped").length;
+				return (
+					<Stack key={e.ex}>
+						<T as="strong">{e.name}</T>
+						<ChipRow>
+							{e.sets
+								.filter((s) => s.status !== "skipped" || shown === e.ex)
+								.map((s) => {
+									const text =
+										s.status === "done"
+											? `${s.weight || "BW"} × ${s.reps}`
+											: s.status === "skipped"
+												? "Skipped"
+												: "To do";
+									return (
+										<SetChip
+											key={s.id}
+											text={text}
+											label={`Set ${s.idx + 1}: ${text}`}
+											done={s.status === "done"}
+											onPress={() => setEditing(s.id)}
+										/>
+									);
+								})}
+							{skipped && shown !== e.ex ? (
+								<SetChip
+									text={`${skipped} skipped`}
+									label={`Show ${skipped} skipped`}
+									done={false}
+									onPress={() => setShown(e.ex)}
+								/>
+							) : null}
+						</ChipRow>
+					</Stack>
+				);
+			})}
 			{editing ? <EditSet id={editing} onClose={() => setEditing(null)} /> : null}
-		</View>
+		</Stack>
 	);
 }
