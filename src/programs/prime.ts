@@ -1,7 +1,13 @@
 import type { Program, Slot } from "../engine/types";
 
-// Percentages, reps and exercise choices come from the PRIME Powerbuilding spreadsheet,
-// via the original PowerCycle app. First-time weight guesses (`pct` on slots) are ours.
+// Based on the free PRIME Powerbuilding spreadsheet (checked against the original workbook, Dec 2026).
+// Main lift percentages, reps, exercise choices and rep ranges are the original's. What we changed, and why:
+// - Only the last main set is all-out. The original does two in a row, which adds fatigue for the same information.
+// - Second lifts: 4 sets at RPE 7-8, not 6 at RPE 5-7. Accessories: 3 at RPE 8-9, not 6 climbing from 5 to 10.
+//   Muscle growth improves closer to failure while strength is much the same (Robinson 2024), so fewer,
+//   harder sets take less time. Published programs load variations this way (e.g. Ripped Body: 3 sets, RPE 7-8).
+// - The light week halves second lifts and accessories. The original only lightens the main lift.
+// - `pct` on slots is only our first-time weight guess. After that the weight comes from what you did.
 // Check you have permission from the program's author before publishing this file.
 
 const set = (pct: number, reps: number, amrap = false) => ({ pct, reps, amrap });
@@ -12,8 +18,8 @@ const extra = (key: string, pct: number, reps: [number, number], options: Slot["
 	pct,
 	reps,
 	options,
-	sets: 6,
-	reserve: [1, 4],
+	sets: 3,
+	reserve: [1, 2],
 });
 
 const TRICEPS = [o("Overhead extension"), o("Skullcrusher"), o("Pushdown")];
@@ -25,14 +31,24 @@ export const prime: Program = {
 	rounds: [
 		{
 			name: "Fives",
-			sets: [set(0.45, 10), set(0.55, 5), set(0.65, 5), set(0.75, 5), set(0.85, 5, true), set(0.85, 5, true)],
+			light: false,
+			sets: [set(0.45, 10), set(0.55, 5), set(0.65, 5), set(0.75, 5), set(0.85, 5), set(0.85, 5, true)],
 		},
 		{
 			name: "Threes",
-			sets: [set(0.5, 8), set(0.6, 3), set(0.7, 3), set(0.8, 3), set(0.9, 3, true), set(0.9, 3, true)],
+			light: false,
+			sets: [set(0.5, 8), set(0.6, 3), set(0.7, 3), set(0.8, 3), set(0.9, 3), set(0.9, 3, true)],
 		},
-		{ name: "Peak", sets: [set(0.5, 10), set(0.7, 5), set(0.8, 3), set(0.85, 2), set(0.9, 1), set(0.95, 1, true)] },
-		{ name: "Deload", sets: [set(0.5, 10), set(0.6, 8), set(0.7, 5), set(0.7, 5), set(0.7, 5), set(0.7, 5)] },
+		{
+			name: "Peak",
+			light: false,
+			sets: [set(0.5, 10), set(0.7, 5), set(0.8, 3), set(0.85, 2), set(0.9, 1), set(0.95, 1, true)],
+		},
+		{
+			name: "Deload",
+			light: true,
+			sets: [set(0.5, 10), set(0.6, 8), set(0.7, 5), set(0.7, 5), set(0.7, 5), set(0.7, 5)],
+		},
 	],
 	days: [
 		{
@@ -41,9 +57,9 @@ export const prime: Program = {
 			secondary: {
 				key: "squat-2",
 				pct: 0.6,
-				sets: 6,
+				sets: 4,
 				reps: [6, 10],
-				reserve: [3, 5],
+				reserve: [2, 3],
 				options: [bb("Pause squat"), bb("Front squat"), bb("Box squat")],
 			},
 			extras: [
@@ -59,9 +75,9 @@ export const prime: Program = {
 			secondary: {
 				key: "bench-2",
 				pct: 0.6,
-				sets: 6,
+				sets: 4,
 				reps: [6, 10],
-				reserve: [3, 5],
+				reserve: [2, 3],
 				options: [bb("Incline bench press"), bb("Decline bench press"), o("Dumbbell press", 0.25)],
 			},
 			extras: [
@@ -77,9 +93,9 @@ export const prime: Program = {
 			secondary: {
 				key: "deadlift-2",
 				pct: 0.55,
-				sets: 6,
+				sets: 4,
 				reps: [6, 10],
-				reserve: [3, 5],
+				reserve: [2, 3],
 				options: [
 					bb("Romanian deadlift"),
 					bb("Straight-leg deadlift"),
@@ -101,9 +117,9 @@ export const prime: Program = {
 			secondary: {
 				key: "press-2",
 				pct: 0.15,
-				sets: 6,
+				sets: 4,
 				reps: [10, 15],
-				reserve: [1, 4],
+				reserve: [1, 2],
 				options: [o("Front raise"), o("Side raise"), o("Rear raise"), o("Shrug", 0.8), o("Face pull", 0.3)],
 			},
 			extras: [
