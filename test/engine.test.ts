@@ -236,3 +236,7 @@ describe("the cycle", () => {
 		expect(Object.values(d.cycles).filter((c) => c.endedAt === null)).toHaveLength(1);
 	});
 });
+
+test("rounds are described in plain words", () => {
+	expect(prime.rounds.map((r) => q.roundGoal(r.sets).short)).toEqual(["5 reps", "3 reps", "1 rep", "Light"]);
+});

@@ -1,5 +1,5 @@
 import { convert, estimateMax, increment, percentOf, roundTo } from "./maths";
-import { type Cycle, type Data, LIFTS, type Lift, type Session, type SetLog, type Slot } from "./types";
+import { type Cycle, type Data, LIFTS, type Lift, type Program, type Session, type SetLog, type Slot } from "./types";
 
 export const activeCycle = (d: Data) => Object.values(d.cycles).find((c) => c.endedAt === null) ?? null;
 export const lastCycle = (d: Data) =>
@@ -116,4 +116,14 @@ export function suggestMaxes(d: Data, cycle: Cycle): Record<Lift, MaxSuggestion>
 		return { current, suggested, from };
 	};
 	return Object.fromEntries(LIFTS.map((l) => [l, one(l)])) as Record<Lift, MaxSuggestion>;
+}
+
+/** What a round asks of you, in plain words. Worked out from its sets, so it fits any program. */
+export function roundGoal(sets: Program["rounds"][number]["sets"]) {
+	const last = sets.at(-1);
+	const reps = `${last?.reps} ${last?.reps === 1 ? "rep" : "reps"}`;
+	const light = Math.max(0, ...sets.map((s) => s.pct)) < 0.75;
+	return light
+		? { short: "Light", long: "lighter weights, so you recover" }
+		: { short: reps, long: last?.reps === 1 ? "work up to one heavy rep" : `heavy sets of ${last?.reps}` };
 }
