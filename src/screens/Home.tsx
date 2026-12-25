@@ -2,7 +2,15 @@ import { History, Play, Settings as SettingsIcon, SkipForward } from "lucide-rea
 import { useState } from "react";
 import * as a from "../engine/actions";
 import { percentOf } from "../engine/maths";
-import { nextWorkout, preferredExercise, prefill, roundGoal, usualExtras, workoutState } from "../engine/query";
+import {
+	isLight,
+	nextWorkout,
+	preferredExercise,
+	prefill,
+	roundGoal,
+	usualExtras,
+	workoutState,
+} from "../engine/query";
 import type { Cycle, Slot } from "../engine/types";
 import { askToNotify } from "../rest-alert";
 import { act, clearUndo, useData } from "../store";
@@ -23,6 +31,7 @@ export function Home({ cycle, open, go }: { cycle: Cycle; open: boolean; go: Go 
 	const at = live ?? picked ?? next;
 	const day = at && cycle.program.days[at.day];
 	const round = at && cycle.program.rounds[at.round];
+	const light = !!at && isLight(cycle, at.round);
 	const chosen = extras ?? (at ? usualExtras(d, cycle, at.day) : []);
 	const secondary = second ?? (day ? preferredExercise(d, day.secondary) : "");
 
@@ -43,8 +52,8 @@ export function Home({ cycle, open, go }: { cycle: Cycle; open: boolean; go: Go 
 	};
 	const today = (slot: Slot, name: string) => {
 		if (!day) return "";
-		const p = prefill(d, cycle, day.lift, slot, name);
-		return p.why === "guess" ? "New" : load(p.weight, p.reps);
+		const p = prefill(d, cycle, day.lift, slot, name, light);
+		return load(p.weight, p.reps);
 	};
 	const isNext = next && at && next.round === at.round && next.day === at.day;
 	const others: Action[] =
@@ -110,7 +119,10 @@ export function Home({ cycle, open, go }: { cycle: Cycle; open: boolean; go: Go 
 			) : null}
 			{day && !live ? (
 				<>
-					<Panel title="Second lift" note="Pick one. Weights come from last time.">
+					<Panel
+						title="Second lift"
+						note={`Pick one. ${light ? "Two easy sets" : "Four sets"}, with the weight worked out for you.`}
+					>
 						<List>
 							{listed.map((name) => (
 								<Choice
@@ -123,7 +135,7 @@ export function Home({ cycle, open, go }: { cycle: Cycle; open: boolean; go: Go 
 							))}
 						</List>
 					</Panel>
-					<Panel title="Accessories" note="Optional, three sets each.">
+					<Panel title="Accessories" note={`Optional. ${light ? "Two easy" : "Three"} sets each.`}>
 						<List>
 							{day.extras.map((x) => {
 								const on = chosen.includes(x.key);
