@@ -1,8 +1,8 @@
 import { editSet, setStatus } from "../engine/actions";
 import { increment } from "../engine/maths";
-import { setsOf } from "../engine/query";
+import { isLight, slotOf, targetRpe } from "../engine/query";
 import { act, useData } from "../store";
-import { Button, NumberField, NumberPair, Row, Sheet, Stack, T, WideButton } from "./core";
+import { Button, NumberField, NumberPair, Row, Scale, Sheet, WideButton } from "./core";
 
 /** The two numbers that say what you did. */
 export function DidFields({ id }: { id: string }) {
@@ -29,40 +29,25 @@ export function DidFields({ id }: { id: string }) {
 	);
 }
 
-const LEFT = [0, 1, 2, 3, 4];
-/** Optional: how hard it was. One tap, and the next weight adjusts to match. */
-export function EffortField({ id }: { id: string }) {
+const SCALE = [5, 6, 7, 8, 9, 10];
+/** How hard it felt. Optional, and tapping again clears it. */
+export function RpeField({ id }: { id: string }) {
 	const d = useData();
 	const set = d.sets[id];
+	const session = set && d.sessions[set.sessionId];
+	const cycle = session && d.cycles[session.cycleId];
+	const slot = set && slotOf(cycle, session, set.slot);
 	if (!set || set.kind === "main") return null;
-	const next = setsOf(d, set.sessionId).find((s) => s.ex === set.ex && s.status === "pending");
-	const pick = (n: number) => act((x, now) => editSet(x, id, { repsLeft: set.repsLeft === n ? null : n }, now));
+	const [low, high] = slot && session ? targetRpe(slot, isLight(cycle, session.round)) : [0, 0];
 	return (
-		<Stack>
-			<T as="small" soft>
-				How many more reps could you have done?
-			</T>
-			<Row>
-				{LEFT.map((n) => (
-					<Button
-						key={n}
-						label={n === 4 ? "4+" : String(n)}
-						hint={`${n === 4 ? "4 or more" : n} left`}
-						kind={set.repsLeft === n ? "selected" : "control"}
-						onPress={() => pick(n)}
-					/>
-				))}
-			</Row>
-			<T as="small" soft>
-				{set.repsLeft === null
-					? "Optional. It sets your next weight for you."
-					: next && next.weight !== set.weight
-						? `Next set changed to ${next.weight} ${next.unit}.`
-						: next
-							? "On target. Same weight next set."
-							: "Saved. Next time's weight adjusts to match."}
-			</T>
-		</Stack>
+		<Scale
+			title="RPE"
+			note={high ? `Target ${low}–${high}` : undefined}
+			values={SCALE}
+			target={[low, high]}
+			value={set.rpe}
+			onChange={(rpe) => act((x, now) => editSet(x, id, { rpe }, now))}
+		/>
 	);
 }
 
@@ -74,7 +59,7 @@ export function EditSet({ id, onClose }: { id: string; onClose: () => void }) {
 	return (
 		<Sheet title={`${set.exercise}, set ${set.idx + 1}`} onClose={onClose}>
 			<DidFields id={id} />
-			<EffortField id={id} />
+			<RpeField id={id} />
 			<Row>
 				<Button label="Done" kind={set.status === "done" ? "selected" : "control"} onPress={() => status("done")} />
 				<Button

@@ -338,6 +338,66 @@ export const NumberField = ({ title, ...props }: StepperProps & { title: string 
 		<Stepper {...props} />
 	</View>
 );
+/** Pick one value from a short scale, with the target range marked. Tapping your pick clears it. */
+export const Scale = ({
+	title,
+	note,
+	values,
+	target: [low, high],
+	value,
+	onChange,
+}: {
+	title: string;
+	note?: string;
+	values: number[];
+	target: [number, number];
+	value: number | null;
+	onChange: (n: number | null) => void;
+}) => (
+	<View className="gap-1.5">
+		<Row>
+			<T as="small" soft>
+				{title}
+			</T>
+			{note ? (
+				<T as="small" soft>
+					{note}
+				</T>
+			) : null}
+		</Row>
+		<View role="radiogroup" className="bg-background border-input h-12 flex-row overflow-hidden rounded-md border">
+			{values.map((n, i) => {
+				const on = n === value;
+				const aim = n >= low && n <= high;
+				return (
+					<Pressable
+						key={n}
+						role="radio"
+						aria-label={`${title} ${n}`}
+						aria-checked={on}
+						onPress={() => onChange(on ? null : n)}
+						className={cn(
+							"active:bg-accent flex-1 items-center justify-center",
+							i > 0 && "border-input border-l",
+							aim && "bg-secondary",
+							on && "bg-primary",
+						)}
+					>
+						<Text
+							className={cn(
+								"text-muted-foreground text-[17px] font-semibold tabular-nums",
+								aim && "text-foreground",
+								on && "text-primary-foreground",
+							)}
+						>
+							{n}
+						</Text>
+					</Pressable>
+				);
+			})}
+		</View>
+	</View>
+);
 export const TextField = ({
 	label,
 	placeholder,
