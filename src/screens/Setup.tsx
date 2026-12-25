@@ -39,7 +39,7 @@ export function Setup({ onDone, onBack }: { onDone: () => void; onBack?: () => v
 		const f = found?.[l];
 		if (!f || !prev) return null;
 		if (!f.from) return `No all-out sets last cycle, so it stays at ${f.current} ${prev.unit}.`;
-		const set = `${f.from.weight} × ${f.from.reps}`;
+		const set = `${f.from.weight}\u00a0×\u00a0${f.from.reps}`;
 		return f.suggested > f.current
 			? `Up from ${f.current}, thanks to ${set}.`
 			: f.suggested < f.current
