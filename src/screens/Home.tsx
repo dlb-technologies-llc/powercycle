@@ -1,6 +1,6 @@
 import { useState } from "react";
 import * as a from "../engine/actions";
-import { nextWorkout, setsOf, workoutState } from "../engine/query";
+import { nextWorkout, roundGoal, setsOf, workoutState } from "../engine/query";
 import type { Cycle } from "../engine/types";
 import { askToNotify } from "../rest-alert";
 import { act, clearUndo, useData } from "../store";
@@ -63,7 +63,7 @@ export function Home({ cycle, open, go }: { cycle: Cycle; open: boolean; go: Go 
 					<>
 						<LiftHero
 							name={day.name}
-							detail={`${round.name}, round ${at.round + 1} of ${cycle.program.rounds.length}`}
+							detail={`Round ${at.round + 1} of ${cycle.program.rounds.length}: ${roundGoal(round.sets).long}`}
 							weight={top}
 							unit={cycle.unit}
 							color={lifts[day.lift].bright}
@@ -90,7 +90,7 @@ export function Home({ cycle, open, go }: { cycle: Cycle; open: boolean; go: Go 
 				) : (
 					<T>All four rounds are behind you. Check your new maxes and go again.</T>
 				)}
-				<Section title="Your cycle">
+				<Section title="Your cycle" note="Weights climb for three rounds, then a light one to recover.">
 					<CyclePlates
 						cycle={cycle}
 						state={(r, x) => workoutState(d, cycle, r, x)}

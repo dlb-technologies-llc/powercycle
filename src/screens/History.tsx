@@ -18,7 +18,7 @@ const describe = (d: Data, s: Session) => {
 	return {
 		color: lift ? lifts[lift].bright : neutral.ink,
 		title: program?.days[s.day]?.name ?? "Workout",
-		detail: `${program?.rounds[s.round]?.name ?? ""}, ${best ? `best ${best.weight} ${best.unit} × ${best.reps}, ` : ""}${done.length} ${done.length === 1 ? "set" : "sets"}`,
+		detail: `Round ${s.round + 1}, ${best ? `best ${best.weight} ${best.unit} × ${best.reps}, ` : ""}${done.length} ${done.length === 1 ? "set" : "sets"}`,
 		date: new Date(s.endedAt ?? s.startedAt).toLocaleDateString(undefined, {
 			weekday: "short",
 			month: "short",

@@ -1,5 +1,5 @@
 import { Pressable, ScrollView, View } from "react-native";
-import type { Exercise, SlotState } from "../engine/query";
+import { type Exercise, roundGoal, type SlotState } from "../engine/query";
 import type { Cycle, SetLog } from "../engine/types";
 import { T, useTone } from "./core";
 import { SlideIn } from "./motion";
@@ -136,7 +136,7 @@ export function CyclePlates({
 	onPick: (at: { round: number; day: number }) => void;
 }) {
 	const tone = useTone();
-	const label = { width: 66 };
+	const label = { width: 74 };
 	return (
 		<View style={{ gap: space.xs }}>
 			<View style={{ flexDirection: "row" }}>
@@ -152,7 +152,10 @@ export function CyclePlates({
 			{cycle.program.rounds.map((r, round) => (
 				<View key={r.name} style={{ flexDirection: "row", alignItems: "center" }}>
 					<View style={label}>
-						<T as="small">{r.name}</T>
+						<T as="strong">{`Round ${round + 1}`}</T>
+						<T as="small" soft>
+							{roundGoal(r.sets).short}
+						</T>
 					</View>
 					{cycle.program.days.map((x, day) => {
 						const s = state(round, day);
@@ -162,7 +165,7 @@ export function CyclePlates({
 							<Pressable
 								key={x.lift}
 								role="button"
-								aria-label={`${r.name}, ${x.name}, ${s === "done" ? "done" : s === "passed" ? "skipped" : "to do"}`}
+								aria-label={`Round ${round + 1}, ${x.name}, ${s === "done" ? "done" : s === "passed" ? "skipped" : "to do"}`}
 								disabled={disabled}
 								onPress={() => onPick({ round, day })}
 								style={{ flex: 1, height: 48, alignItems: "center", justifyContent: "center" }}

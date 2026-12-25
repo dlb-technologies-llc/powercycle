@@ -42,7 +42,7 @@ export function Setup({ onDone, onBack }: { onDone: () => void; onBack?: () => v
 	const why = (l: Lift) => {
 		const f = found?.[l];
 		if (!f || !prev) return null;
-		if (!f.from) return `No rep-out sets last cycle, so this stays at ${f.current} ${prev.unit}.`;
+		if (!f.from) return `No all-out sets last cycle, so this stays at ${f.current} ${prev.unit}.`;
 		const set = `${f.from.weight} × ${f.from.reps}`;
 		return f.suggested > f.current
 			? `Up from ${f.current}, thanks to ${set}.`

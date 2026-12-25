@@ -49,7 +49,7 @@ test("skip to the second lift, change the weight once, finish, and find it in hi
 	await expect(page.getByText("Bench press", { exact: true })).toBeVisible();
 	await page.screenshot({ path: info.outputPath("home.png") });
 	await tap(page, "History");
-	await page.getByText("Fives, best 140 lb × 10, 2 sets").click();
+	await page.getByText("Round 1, best 140 lb × 10, 2 sets").click();
 	await expect(page.getByText("155 × 8")).toBeVisible();
 	await page.screenshot({ path: info.outputPath("history.png") });
 });
