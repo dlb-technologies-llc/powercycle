@@ -22,6 +22,8 @@ Read `README.md` first for the layout and checks. The rules that matter:
 - One tap per set. Don't add screens, prompts or taps to the workout flow.
 - Record honestly: keep planned and actual numbers, and mark skipped sets as skipped.
 - Training rules belong in `src/engine` as pure functions with tests. Lint blocks React and Expo imports there.
+- Screens never style anything: no colors, sizes, fonts or raw inputs. Build from `src/ui`, and change the look in `src/ui/theme.ts`. A test enforces this.
+- Buttons have one shape and two heights. Every screen's actions go in the bar at the bottom.
 - Navigation is a small switch in `App.tsx`, on purpose. There's no Expo Router.
 - Never edit a shipped migration in `src/storage/sql.ts`. Add a new one.
 
