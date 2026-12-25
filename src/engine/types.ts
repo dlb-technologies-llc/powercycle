@@ -27,6 +27,8 @@ const Program = z.object({
 	rounds: z.array(
 		z.object({
 			name: z.string(),
+			/** A recovery week: half the second lift and accessory work, lighter, and easier. */
+			light: z.boolean().default(false),
 			sets: z.array(z.object({ pct: z.number(), reps: z.number().int(), amrap: z.boolean() })),
 		}),
 	),
@@ -73,6 +75,8 @@ const SetLog = z.object({
 	amrap: z.boolean(),
 	weight: z.number().min(0),
 	reps: z.number().int().min(0),
+	/** How many more reps you could have done, if you said. RPE is 10 minus this. */
+	repsLeft: z.number().int().min(0).nullable().default(null),
 	/** Planned rest after this set, and what you actually took. */
 	restSec: z.number(),
 	restedSec: z.number().nullable().default(null),

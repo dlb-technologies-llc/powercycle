@@ -71,7 +71,7 @@ test("data from the first release upgrades with nothing lost", () => {
 		0,
 		T,
 	);
-	const old = Object.fromEntries(Object.entries(d.sets).map(([id, { restedSec: _, ...s }]) => [id, s]));
+	const old = Object.fromEntries(Object.entries(d.sets).map(([id, { restedSec: _, repsLeft: __, ...s }]) => [id, s]));
 	save(db, emptyData(), { ...d, sets: old as typeof d.sets });
 	migrate(db);
 	expect(load(db)).toEqual(d);
