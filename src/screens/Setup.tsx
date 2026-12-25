@@ -6,7 +6,7 @@ import { lastCycle, suggestMaxes } from "../engine/query";
 import { sampleData } from "../engine/sample";
 import { LIFTS, type Lift, type Maxes, type Unit } from "../engine/types";
 import { prime } from "../programs/prime";
-import { act, clearUndo, getData } from "../store";
+import { act, clearUndo, getData, switchProfile, useProfile } from "../store";
 import { Button, List, NumberRow, Panel, Row, Screen } from "../ui/core";
 
 const NAME: Record<Lift, string> = {
@@ -22,6 +22,7 @@ const START: Record<Unit, Maxes> = {
 
 export function Setup({ onDone, onBack }: { onDone: () => void; onBack?: () => void }) {
 	const [d] = useState(getData);
+	const profile = useProfile();
 	const [prev] = useState(() => lastCycle(d));
 	const [found] = useState(() => (prev ? suggestMaxes(d, prev) : null));
 	const [unit, setUnit] = useState<Unit>(prev?.unit ?? d.settings.unit);
@@ -54,7 +55,8 @@ export function Setup({ onDone, onBack }: { onDone: () => void; onBack?: () => v
 		}
 	};
 	const sample = () => {
-		if (act((_, now) => sampleData(now))) onDone();
+		if (profile === "mine") switchProfile("test");
+		else if (act((_, now) => sampleData(now))) onDone();
 	};
 	return (
 		<Screen

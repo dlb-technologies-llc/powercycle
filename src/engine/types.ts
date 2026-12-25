@@ -127,3 +127,6 @@ export const emptyData = (): Data => ({
 	sessions: {},
 	sets: {},
 });
+
+/** Your own training, or a separate place to try things. Each has its own data. */
+export type Profile = "mine" | "test";

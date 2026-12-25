@@ -1,16 +1,18 @@
-import { ArrowLeft, Download, FlagTriangleRight, Trash2, Upload } from "lucide-react-native";
+import { ArrowLeft, Download, FlagTriangleRight, FlaskConical, RotateCcw, Trash2, Upload } from "lucide-react-native";
 import { useState } from "react";
 import { Platform } from "react-native";
 import { pickBackup, shareBackup } from "../backup";
 import { endCycle } from "../engine/actions";
+import { sampleData } from "../engine/sample";
 import { type Data, emptyData } from "../engine/types";
-import { act, clearUndo, useData } from "../store";
+import { act, clearUndo, switchProfile, useData, useProfile } from "../store";
 import { Confirm, Notice, Panel, Screen, T, WideButton } from "../ui/core";
 import { versionNote } from "../updates";
 
 export function Settings({ onBack, onEnded }: { onBack: () => void; onEnded: () => void }) {
 	const d = useData();
 	const version = versionNote();
+	const profile = useProfile();
 	const [message, setMessage] = useState<string | null>(null);
 	const [incoming, setIncoming] = useState<Data | null>(null);
 	const attempt = (work: () => Promise<void>) =>
@@ -46,6 +48,22 @@ export function Settings({ onBack, onEnded }: { onBack: () => void; onEnded: () 
 					)}
 				</Panel>
 			)}
+			{profile === "mine" ? (
+				<Panel title="Test profile" note="Try things on sample data. Your own training isn't touched.">
+					<WideButton icon={FlaskConical} label="Open the test profile" onPress={() => switchProfile("test")} />
+				</Panel>
+			) : (
+				<Panel title="Sample data" note="Puts the test profile back to how it started.">
+					<Confirm
+						icon={RotateCcw}
+						label="Reset the test profile"
+						sure="Tap again to reset it"
+						onPress={() => {
+							if (replace(sampleData(Date.now()))) onEnded();
+						}}
+					/>
+				</Panel>
+			)}
 			<Panel title="Cycle" note="Ends this cycle and works out new maxes from what you've done so far.">
 				<Confirm
 					icon={FlagTriangleRight}
@@ -59,7 +77,10 @@ export function Settings({ onBack, onEnded }: { onBack: () => void; onEnded: () 
 					}}
 				/>
 			</Panel>
-			<Panel title="Start over" note="Deletes every workout, including any sample data.">
+			<Panel
+				title="Start over"
+				note={profile === "mine" ? "Deletes all your training." : "Empties the test profile only."}
+			>
 				<Confirm
 					icon={Trash2}
 					label="Delete everything"

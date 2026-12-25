@@ -1,10 +1,12 @@
 import { useSyncExternalStore } from "react";
 import { closeStale, revert } from "./engine/actions";
-import { type Data, defaultSettings } from "./engine/types";
+import { sampleData } from "./engine/sample";
+import { type Data, defaultSettings, type Profile } from "./engine/types";
 import { syncRestAlert } from "./rest-alert";
-import { openData, saveData } from "./storage/driver";
+import { lastProfile, openData, rememberProfile, saveData } from "./storage/driver";
 
 let data: Data;
+let profile: Profile = "mine";
 let error: string | null = null;
 let undos: { before: Data; after: Data }[] = [];
 const listeners = new Set<() => void>();
@@ -17,10 +19,36 @@ const subscribe = (l: () => void) => {
 };
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-export function open() {
-	data = openData();
+function use(next: Profile) {
+	data = openData(next);
+	profile = next;
+	undos = [];
 	// Rest and bar defaults come from the app, not from saved settings.
 	commit(closeStale({ ...data, settings: defaultSettings(data.settings.unit) }, Date.now()));
+	if (next === "test" && !Object.keys(data.cycles).length) commit(sampleData(Date.now()));
+}
+export function open() {
+	const last = lastProfile();
+	try {
+		use(last);
+	} catch (e) {
+		if (last === "mine") throw e;
+		use("mine"); // a broken test profile must never lock you out of your own training
+	}
+}
+/** Swaps to the other profile's data. If it can't be opened, you stay where you are. */
+export function switchProfile(next: Profile): boolean {
+	try {
+		use(next);
+		rememberProfile(next);
+	} catch (e) {
+		error = `The other profile couldn't be opened. ${message(e)}`;
+		emit();
+		return false;
+	}
+	syncRestAlert(data);
+	emit();
+	return true;
 }
 
 /** Saves first, then shows it. If saving fails, the screen stays put and says so. */
@@ -71,6 +99,12 @@ export const dismissError = () => {
 };
 export const getData = () => data;
 export const useData = () => useSyncExternalStore(subscribe, getData, getData);
+export const useProfile = () =>
+	useSyncExternalStore(
+		subscribe,
+		() => profile,
+		() => profile,
+	);
 export const useCanUndo = () =>
 	useSyncExternalStore(
 		subscribe,

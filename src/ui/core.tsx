@@ -1,6 +1,15 @@
 import { StatusBar } from "expo-status-bar";
 import { ChevronRight, type LucideIcon, Minus, Plus } from "lucide-react-native";
-import { Children, type ComponentRef, type ReactNode, useEffect, useRef, useState } from "react";
+import {
+	Children,
+	type ComponentRef,
+	createContext,
+	type ReactNode,
+	useContext,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
 import { Keyboard, Pressable, ScrollView, TextInput, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Badge } from "@/components/ui/badge";
@@ -471,6 +480,23 @@ export interface Tool {
 	onPress: () => void;
 }
 /** Every screen: a header, content that scrolls, then one main action with any others below it. */
+/** A strip across the top of every screen, for something you must not miss. The whole strip is the button. */
+export const Strip = createContext<{ text: string; label: string; onPress: () => void } | null>(null);
+function StripBar() {
+	const strip = useContext(Strip);
+	if (!strip) return null;
+	return (
+		<Pressable
+			role="button"
+			aria-label={strip.label}
+			onPress={strip.onPress}
+			className="bg-primary active:bg-primary/80 min-h-12 flex-row items-center justify-between px-4"
+		>
+			<Text className="text-primary-foreground text-[15px] font-semibold">{strip.text}</Text>
+			<Text className="text-primary-foreground text-[15px] underline">{strip.label}</Text>
+		</Pressable>
+	);
+}
 export function Screen({
 	title,
 	note,
@@ -494,6 +520,7 @@ export function Screen({
 	return (
 		<View className="bg-background flex-1" style={{ paddingTop: inset.top, paddingBottom: inset.bottom }}>
 			<StatusBar style="light" />
+			<StripBar />
 			<View className={cn("flex-row items-center gap-1 pt-3 pr-2 pb-3", back ? "pl-1" : "pl-4")}>
 				{back ? <IconButton {...back} /> : null}
 				<View className="min-w-0 flex-1">

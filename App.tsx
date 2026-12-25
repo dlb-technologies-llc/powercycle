@@ -18,8 +18,8 @@ import { Home } from "./src/screens/Home";
 import { Settings } from "./src/screens/Settings";
 import { Setup } from "./src/screens/Setup";
 import { Workout } from "./src/screens/Workout";
-import { act, dismissError, getData, open, useData, useError } from "./src/store";
-import { ErrorBanner, Screen as Page, T } from "./src/ui/core";
+import { act, dismissError, getData, open, switchProfile, useData, useError, useProfile } from "./src/store";
+import { ErrorBanner, Screen as Page, Strip, T } from "./src/ui/core";
 import { watchForUpdates } from "./src/updates";
 
 Uniwind.setTheme("dark");
@@ -45,7 +45,7 @@ export default function App() {
 		<SafeAreaProvider>
 			<View className="bg-background flex-1">
 				<View className="w-full max-w-[520px] flex-1 self-center">
-					{failure ? <Failed why={failure} /> : <Main />}
+					{failure ? <Failed why={failure} /> : <Profiles />}
 					<PortalHost />
 				</View>
 			</View>
@@ -59,6 +59,17 @@ const Failed = ({ why }: { why: string }) => (
 		<T soft>{why}</T>
 	</Page>
 );
+
+const BACK = { text: "Test profile", label: "Back to my training", onPress: () => void switchProfile("mine") };
+/** Each profile starts on its own screen, and the test one says so everywhere. */
+function Profiles() {
+	const profile = useProfile();
+	return (
+		<Strip value={profile === "test" ? BACK : null}>
+			<Main key={profile} />
+		</Strip>
+	);
+}
 
 function Main() {
 	const d = useData();
