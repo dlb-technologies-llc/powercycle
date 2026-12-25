@@ -1,0 +1,129 @@
+import { z } from "zod";
+
+// One schema for everything we store. It types the app and validates imported backups.
+export const Unit = z.enum(["lb", "kg"]);
+export const Lift = z.enum(["squat", "bench", "deadlift", "press"]);
+export const LIFTS = Lift.options;
+
+const Option = z.object({
+	name: z.string(),
+	/** Loaded on a barbell, so the app can show plates. */
+	barbell: z.boolean().optional(),
+	/** First-time weight guess as a fraction of `ofLift`. Overrides the slot's. */
+	pct: z.number().optional(),
+});
+const Slot = z.object({
+	key: z.string(),
+	options: z.array(Option).min(1),
+	pct: z.number(),
+	sets: z.number().int().positive(),
+	reps: z.tuple([z.number().int(), z.number().int()]),
+	/** Reps left in reserve, [fewest, most]. */
+	reserve: z.tuple([z.number(), z.number()]),
+});
+const Program = z.object({
+	id: z.string(),
+	name: z.string(),
+	rounds: z.array(
+		z.object({
+			name: z.string(),
+			sets: z.array(z.object({ pct: z.number(), reps: z.number().int(), amrap: z.boolean() })),
+		}),
+	),
+	days: z.array(z.object({ lift: Lift, name: z.string(), secondary: Slot, extras: z.array(Slot) })),
+});
+const Maxes = z.object({ squat: z.number(), bench: z.number(), deadlift: z.number(), press: z.number() });
+
+const Cycle = z.object({
+	id: z.string(),
+	/** A copy, so program updates never change a cycle that's under way. */
+	program: Program,
+	unit: Unit,
+	maxes: Maxes,
+	startedAt: z.number(),
+	endedAt: z.number().nullable(),
+	updatedAt: z.number(),
+});
+const Session = z.object({
+	id: z.string(),
+	cycleId: z.string(),
+	round: z.number().int(),
+	day: z.number().int(),
+	/** Which exercise is on screen. */
+	focus: z.number().int(),
+	/** You chose to move past this workout, even without the main lift. */
+	passed: z.boolean(),
+	startedAt: z.number(),
+	endedAt: z.number().nullable(),
+	updatedAt: z.number(),
+});
+const SetLog = z.object({
+	id: z.string(),
+	sessionId: z.string(),
+	/** Order of the exercise in the workout, then of the set in the exercise. */
+	ex: z.number().int(),
+	idx: z.number().int(),
+	kind: z.enum(["main", "secondary", "extra"]),
+	slot: z.string(),
+	exercise: z.string(),
+	unit: Unit,
+	planWeight: z.number(),
+	planReps: z.number().int(),
+	planRepsMax: z.number().int(),
+	amrap: z.boolean(),
+	weight: z.number().min(0),
+	reps: z.number().int().min(0),
+	restSec: z.number(),
+	status: z.enum(["pending", "done", "skipped"]),
+	doneAt: z.number().nullable(),
+	updatedAt: z.number(),
+});
+const Settings = z.object({
+	unit: Unit,
+	bar: z.number().min(0),
+	plates: z.array(z.number().positive()).min(1),
+	restMain: z.number(),
+	restSecondary: z.number(),
+	restExtra: z.number(),
+});
+const Rest = z.object({ endsAt: z.number(), total: z.number(), setId: z.string() });
+
+export const Data = z.object({
+	settings: Settings,
+	rest: Rest.nullable(),
+	cycles: z.record(z.string(), Cycle),
+	sessions: z.record(z.string(), Session),
+	sets: z.record(z.string(), SetLog),
+});
+
+export type Unit = z.infer<typeof Unit>;
+export type Lift = z.infer<typeof Lift>;
+export type Slot = z.infer<typeof Slot>;
+export type Program = z.infer<typeof Program>;
+export type Maxes = z.infer<typeof Maxes>;
+export type Cycle = z.infer<typeof Cycle>;
+export type Session = z.infer<typeof Session>;
+export type SetLog = z.infer<typeof SetLog>;
+export type Settings = z.infer<typeof Settings>;
+export type Rest = z.infer<typeof Rest>;
+export type Data = z.infer<typeof Data>;
+
+export const PLATES: Record<Unit, number[]> = {
+	lb: [45, 35, 25, 10, 5, 2.5],
+	kg: [25, 20, 15, 10, 5, 2.5, 1.25],
+};
+export const defaultSettings = (unit: Unit): Settings => ({
+	unit,
+	bar: unit === "lb" ? 45 : 20,
+	plates: PLATES[unit],
+	restMain: 180,
+	restSecondary: 120,
+	restExtra: 90,
+});
+export const emptyData = (): Data => ({
+	settings: defaultSettings("lb"),
+	rest: null,
+	cycles: {},
+	sessions: {},
+	sets: {},
+});
