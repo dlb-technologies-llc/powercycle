@@ -1,5 +1,15 @@
-import { percentOf } from "./maths";
-import { activeCycle, currentSet, preferredExercise, prefill, setsOf } from "./query";
+import { matchEffort, percentOf } from "./maths";
+import {
+	activeCycle,
+	currentSet,
+	isLight,
+	preferredExercise,
+	prefill,
+	reserveFor,
+	setCount,
+	setsOf,
+	slotOf,
+} from "./query";
 import type { Cycle, Data, Maxes, Program, Session, SetLog, Settings, Slot, Unit } from "./types";
 import { defaultSettings } from "./types";
 
@@ -8,8 +18,6 @@ import { defaultSettings } from "./types";
 
 export const newId = () =>
 	`${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}${Math.random().toString(36).slice(2, 12)}`;
-
-const EXTRA_SETS = 3;
 
 const putSets = (d: Data, sets: SetLog[]): Data =>
 	sets.length ? { ...d, sets: { ...d.sets, ...Object.fromEntries(sets.map((s) => [s.id, s])) } } : d;
@@ -35,15 +43,15 @@ const slotSets = (
 	slot: Slot,
 	kind: "secondary" | "extra",
 	ex: number,
-	count: number,
 	restSec: number,
 	now: number,
 	exercise = preferredExercise(d, slot),
 ): SetLog[] => {
 	const day = cycle.program.days[session.day];
 	if (!day) return [];
-	const fill = prefill(d, cycle, day.lift, slot, exercise);
-	return Array.from({ length: count }, (_, idx) => ({
+	const light = isLight(cycle, session.round);
+	const fill = prefill(d, cycle, day.lift, slot, exercise, light);
+	return Array.from({ length: setCount(slot, kind, light) }, (_, idx) => ({
 		id: newId(),
 		sessionId: session.id,
 		ex,
@@ -59,6 +67,7 @@ const slotSets = (
 		weight: fill.weight,
 		reps: fill.reps,
 		restSec,
+		repsLeft: null,
 		restedSec: null,
 		status: "pending",
 		doneAt: null,
@@ -109,6 +118,7 @@ export function planSession(d: Data, cycle: Cycle, round: number, day: number, n
 			reps: s.reps,
 			// Light sets don't need a full rest.
 			restSec: s.pct < 0.7 ? Math.min(60, d.settings.restMain) : d.settings.restMain,
+			repsLeft: null,
 			restedSec: null,
 			status: "pending",
 			doneAt: null,
@@ -122,16 +132,13 @@ export function planSession(d: Data, cycle: Cycle, round: number, day: number, n
 		plan.secondary,
 		"secondary",
 		1,
-		plan.secondary.sets,
 		d.settings.restSecondary,
 		now,
 		choices.secondary,
 	);
 	const extras = plan.extras
 		.filter((x) => choices.extras?.includes(x.key))
-		.flatMap((x, i) =>
-			slotSets(d, cycle, session, x, "extra", 2 + i, Math.min(x.sets, EXTRA_SETS), d.settings.restExtra, now),
-		);
+		.flatMap((x, i) => slotSets(d, cycle, session, x, "extra", 2 + i, d.settings.restExtra, now));
 	return { session, sets: [...main, ...secondary, ...extras] };
 }
 
@@ -165,9 +172,6 @@ const refocus = (d: Data, sessionId: string, now: number): Data => {
 	const next = currentSet(d, session);
 	return next && next.ex !== session.focus ? putSession(d, { ...session, focus: next.ex, updatedAt: now }) : d;
 };
-const pendingAfter = (d: Data, s: SetLog) =>
-	setsOf(d, s.sessionId).filter((x) => x.ex === s.ex && x.status === "pending" && x.id !== s.id);
-
 const recordRest = (d: Data, seconds: number, now: number): Data => {
 	const s = d.rest && d.sets[d.rest.setId];
 	return s ? putSets(d, [{ ...s, restedSec: Math.max(0, Math.round(seconds)), updatedAt: now }]) : d;
@@ -192,12 +196,36 @@ export function completeSet(d: Data, setId: string, now: number): Data {
 	return { ...next, rest: more ? { endsAt: now + s.restSec * 1000, total: s.restSec, setId } : null };
 }
 
-/** Record what you actually did. Outside the main lift, that also becomes the plan for your next sets. */
-export function editSet(d: Data, setId: string, change: { weight?: number; reps?: number }, now: number): Data {
+/** Outside the main lift, your latest set decides the ones after it: same again, or matched to the effort target. */
+function carry(d: Data, s: SetLog, now: number): Data {
+	const session = d.sessions[s.sessionId];
+	const cycle = session && d.cycles[session.cycleId];
+	const slot = slotOf(cycle, session, s.slot);
+	const mates = setsOf(d, s.sessionId).filter((x) => x.ex === s.ex && x.exercise === s.exercise && x.idx > s.idx);
+	if (s.kind === "main" || !session || !slot || mates.some((x) => x.status === "done")) return d;
+	const { repsLeft } = s;
+	const reps = repsLeft === null ? s.reps : Math.min(slot.reps[1], Math.max(slot.reps[0], s.reps));
+	const weight =
+		repsLeft === null
+			? s.weight
+			: matchEffort({ ...s, repsLeft }, reserveFor(slot, isLight(cycle, session.round)), reps);
+	return putSets(
+		d,
+		mates.filter((x) => x.status === "pending").map((x) => ({ ...x, weight, reps, updatedAt: now })),
+	);
+}
+
+/** Record what you actually did. `repsLeft` is how many more you could have done. */
+export function editSet(
+	d: Data,
+	setId: string,
+	change: { weight?: number; reps?: number; repsLeft?: number | null },
+	now: number,
+): Data {
 	const s = d.sets[setId];
 	if (!s) return d;
-	const carry = s.kind === "main" ? [] : pendingAfter(d, s).map((x) => ({ ...x, ...change, updatedAt: now }));
-	return putSets(d, [{ ...s, ...change, updatedAt: now }, ...carry]);
+	const next = { ...s, ...change, updatedAt: now };
+	return carry(putSets(d, [next]), next, now);
 }
 
 /** Correct the record after the fact, e.g. a set marked done by mistake. */
@@ -243,17 +271,7 @@ export function addExtra(d: Data, sessionId: string, slotKey: string, now: numbe
 	const slot = cycle?.program.days[session?.day ?? -1]?.extras.find((x) => x.key === slotKey);
 	if (!session || !cycle || !slot) return d;
 	const ex = Math.max(-1, ...setsOf(d, sessionId).map((s) => s.ex)) + 1;
-	const sets = slotSets(
-		d,
-		cycle,
-		session,
-		slot,
-		"extra",
-		ex,
-		Math.min(slot.sets, EXTRA_SETS),
-		d.settings.restExtra,
-		now,
-	);
+	const sets = slotSets(d, cycle, session, slot, "extra", ex, d.settings.restExtra, now);
 	return focusExercise(putSets(d, sets), sessionId, ex, now);
 }
 
@@ -265,7 +283,7 @@ export function swapExercise(d: Data, sessionId: string, ex: number, exercise: s
 	const sets = setsOf(d, sessionId).filter((s) => s.ex === ex && s.status === "pending");
 	const slot = day && [day.secondary, ...day.extras].find((x) => x.key === sets[0]?.slot);
 	if (!cycle || !slot || !day) return d;
-	const fill = prefill(d, cycle, day.lift, slot, exercise);
+	const fill = prefill(d, cycle, day.lift, slot, exercise, isLight(cycle, session?.round ?? 0));
 	return putSets(
 		d,
 		sets.map((s) => ({

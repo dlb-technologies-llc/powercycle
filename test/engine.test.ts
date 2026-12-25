@@ -61,11 +61,11 @@ test("choices for the day: second lift by name, accessories remembered from last
 	let d = a.startSession(fresh(), 0, 0, T, { secondary: "Front squat", extras: ["quads"] });
 	expect(q.exercisesOf(d, sessionOf(d).id).map((e) => [e.name, e.sets.length])).toEqual([
 		["Squat", 6],
-		["Front squat", 6],
+		["Front squat", 4],
 		["Leg extension", 3],
 	]);
 	expect(q.usualExtras(d, cycleOf(d), 0)).toEqual([]);
-	for (let i = 0; i < 15; i++) d = done(d, T + i);
+	for (let i = 0; i < 13; i++) d = done(d, T + i);
 	d = a.finishSession(d, sessionOf(d).id, T + 20);
 	expect(q.usualExtras(d, cycleOf(d), 0)).toEqual(["quads"]);
 	expect(q.usualExtras(d, cycleOf(d), 1)).toEqual([]);
@@ -93,12 +93,12 @@ describe("a workout", () => {
 		const d = started();
 		expect(q.exercisesOf(d, sessionOf(d).id).map((e) => [e.name, e.sets.length])).toEqual([
 			["Squat", 6],
-			["Pause squat", 6],
+			["Pause squat", 4],
 		]);
 	});
 	test("runs start to finish on Done alone, and records the plan", () => {
 		let d = started();
-		for (let i = 0; i < 12; i++) d = done(d, T + i);
+		for (let i = 0; i < 10; i++) d = done(d, T + i);
 		expect(q.currentSet(d, sessionOf(d))).toBeNull();
 		expect(d.rest).toBeNull();
 		expect(Object.values(d.sets).every((s) => s.status === "done" && s.weight === s.planWeight && s.doneAt)).toBe(true);
@@ -134,7 +134,7 @@ describe("a workout", () => {
 	test("you can switch between exercises without losing sets", () => {
 		let d = done(started());
 		d = a.focusExercise(d, sessionOf(d).id, 1, T);
-		for (let i = 0; i < 6; i++) d = done(d);
+		for (let i = 0; i < 4; i++) d = done(d);
 		expect(now(d)).toMatchObject({ exercise: "Squat", idx: 1 });
 	});
 	test("extras are added on request, three sets at a time", () => {
@@ -155,7 +155,7 @@ describe("a workout", () => {
 		d = a.swapExercise(done(d), sessionOf(d).id, 1, "Box squat", T);
 		expect(q.exercisesOf(d, sessionOf(d).id)[1]?.sets.map((s) => s.exercise)).toEqual([
 			"Pause squat",
-			...Array(5).fill("Box squat"),
+			...Array(3).fill("Box squat"),
 		]);
 	});
 	test("an abandoned workout closes itself at the last set", () => {
@@ -219,6 +219,46 @@ describe("autofill", () => {
 	});
 });
 
+describe("effort", () => {
+	const second = (round = 0) => {
+		const d = started(round);
+		return a.skipExercise(d, sessionOf(d).id, 0, T);
+	};
+	const rate = (d: Data, change: { weight?: number; reps?: number; repsLeft?: number | null }) => {
+		const id = now(d).id;
+		return { d: a.editSet(a.completeSet(d, id, T), id, change, T), id };
+	};
+	test("easier than planned moves the next set up, harder moves it down, on target leaves it", () => {
+		const next = (repsLeft: number) => now(rate(second(), { weight: 200, reps: 8, repsLeft }).d).weight;
+		expect([0, 1, 2, 3, 4].map(next)).toEqual([190, 195, 200, 200, 205]); // Epley, by hand: 187.7, 192.6, -, -, 207.4
+	});
+	test("changing your mind, or the weight, works it out again", () => {
+		const { d, id } = rate(second(), { weight: 200, reps: 8, repsLeft: 4 });
+		expect(now(a.editSet(d, id, { repsLeft: null }, T)).weight).toBe(200);
+		expect(now(a.editSet(d, id, { weight: 220 }, T)).weight).toBe(230);
+	});
+	test("fixing an early set doesn't overrule a later one", () => {
+		const one = rate(second(), { weight: 200, reps: 8 });
+		const two = rate(one.d, { weight: 210 });
+		expect(now(a.editSet(two.d, one.id, { weight: 180 }, T)).weight).toBe(210);
+	});
+	test("next time starts from how hard the last set was", () => {
+		const { d } = rate(second(), { weight: 200, reps: 8, repsLeft: 4 });
+		const next = a.startSession(a.finishSession(d, sessionOf(d).id, T), 1, 0, T + 1);
+		expect(q.exercisesOf(next, sessionOf(next).id)[1]?.sets[0]).toMatchObject({ weight: 205, reps: 8 });
+	});
+	test("a light week is half the sets and 15% lighter, and isn't used to plan the next one", () => {
+		const { d } = rate(second(), { weight: 200, reps: 8 });
+		let light = a.startSession(a.finishSession(d, sessionOf(d).id, T), 3, 0, T + 1, { extras: ["quads"] });
+		expect(q.exercisesOf(light, sessionOf(light).id).map((e) => e.sets.length)).toEqual([6, 2, 2]);
+		light = a.skipExercise(light, sessionOf(light).id, 0, T + 1);
+		expect(now(light).weight).toBe(170);
+		light = a.finishSession(done(light, T + 2), sessionOf(light).id, T + 3);
+		const after = a.startSession(light, 0, 0, T + 4);
+		expect(q.exercisesOf(after, sessionOf(after).id)[1]?.sets[0]?.weight).toBe(200);
+	});
+});
+
 describe("the cycle", () => {
 	const finish = (d: Data, round: number, day: number, change = {}) => {
 		const s = done(a.startSession(d, round, day, T), T, change);
@@ -240,7 +280,7 @@ describe("the cycle", () => {
 	});
 	const amrap = (reps: number) => {
 		let d = started();
-		for (let i = 0; i < 4; i++) d = a.skipSet(d, now(d).id, T);
+		for (let i = 0; i < 5; i++) d = a.skipSet(d, now(d).id, T);
 		return done(d, T, { reps });
 	};
 	test("any strong rep-out raises the max, and says which set", () => {
@@ -248,7 +288,7 @@ describe("the cycle", () => {
 		expect(q.suggestMaxes(d, cycleOf(d)).bench).toEqual({ current: 225, suggested: 225, from: null });
 		expect(q.suggestMaxes(d, cycleOf(d)).squat).toMatchObject({
 			current: 315,
-			suggested: 340,
+			suggested: 330, // 342 estimated, held to 5%
 			from: { weight: 270, reps: 8 },
 		});
 	});
@@ -258,6 +298,13 @@ describe("the cycle", () => {
 			return q.suggestMaxes(d, cycleOf(d)).squat.suggested;
 		};
 		expect([at(5), at(4), at(2), at(0), at(15)]).toEqual([315, 315, 290, 315, 315]);
+	});
+	test("the heaviest all-out set decides a raise", () => {
+		let d = amrap(8);
+		d = a.startSession(a.finishSession(d, sessionOf(d).id, T), 2, 0, T);
+		for (let i = 0; i < 5; i++) d = a.skipSet(d, now(d).id, T);
+		d = done(d, T, { reps: 1 }); // 95% for one: the max stands, whatever lighter sets suggest
+		expect(q.suggestMaxes(d, cycleOf(d)).squat.suggested).toBe(315);
 	});
 	test("switching units swaps the bar", () => {
 		const d = a.startCycle(fresh(), prime, "kg", { squat: 140, bench: 100, deadlift: 180, press: 60 }, T);

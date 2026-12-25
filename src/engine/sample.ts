@@ -29,13 +29,12 @@ export function sampleData(now: number): Data {
 			const set = session && currentSet(d, session);
 			if (!session || !set) break;
 			// Runs out of time now and then, like anyone.
-			if (set.kind !== "main" && set.idx === 4 && chance(0.4)) {
+			if (set.kind !== "main" && set.idx === 2 && chance(0.4)) {
 				d = a.skipExercise(d, session.id, set.ex, t);
 				continue;
 			}
 			d = a.completeSet(d, set.id, t);
-			if (set.amrap)
-				d = a.editSet(d, set.id, { reps: set.planReps + (chance(0.6) ? 2 : 1) - (set.idx === 5 ? 1 : 0) }, t);
+			if (set.amrap) d = a.editSet(d, set.id, { reps: set.planReps + (chance(0.6) ? 1 : 0) }, t);
 			if (set.kind !== "main") {
 				const weight = firstGuess[set.exercise];
 				const known = Object.values(d.sets).some(
@@ -43,6 +42,7 @@ export function sampleData(now: number): Data {
 				);
 				if (!known && set.idx === 0 && weight) d = a.editSet(d, set.id, { weight, reps: set.planReps + 2 }, t);
 			}
+			if (set.kind !== "main" && chance(0.7)) d = a.editSet(d, set.id, { repsLeft: chance(0.7) ? 2 : 1 }, t);
 			t += (set.restSec + set.reps * 4 + (chance(0.3) ? 35 : 4)) * 1000;
 		}
 		const session = activeSession(d);
