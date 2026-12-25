@@ -11,6 +11,7 @@ A powerlifting app that tells you the next set and gets out of the way. It works
 ```bash
 bun install
 bun run web      # in a browser
+                 # add ?sample to the address for sample data
 bun run phone    # on your phone, through Expo Go
 bun run apk      # a signed Android app, built in Docker
 ```
