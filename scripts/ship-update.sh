@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Sends the current code to installed apps, without a new APK. Usage: bun run ship "What changed"
+# CHANNEL=preview sends it only to the test APK (CHANNEL=preview ./scripts/build-apk.sh).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 MESSAGE="${1:?Say what changed, for example: bun run ship \"Fix the rest timer\"}"
@@ -13,4 +14,4 @@ if [ "$(./scripts/native-fingerprint.sh)" != "$(cat native-fingerprint.txt)" ]; 
 	exit 1
 fi
 bun run lint && bun run typecheck && bun run test
-bunx eas-cli update --channel production --environment production --platform android --message "$MESSAGE" --non-interactive
+bunx eas-cli update --channel "${CHANNEL:-production}" --environment production --platform android --message "$MESSAGE" --non-interactive

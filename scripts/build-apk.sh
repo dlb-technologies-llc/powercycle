@@ -17,6 +17,9 @@ if [ ! -f "$KEYS/release.keystore" ]; then
 fi
 
 tar --exclude=./.build --exclude=./.git --exclude=./dist --exclude=./android --exclude=./test-results -cf - . | tar -xf - -C "$WORK/app"
+# CHANNEL=preview makes an APK for testing updates before they reach real phones.
+CHANNEL="${CHANNEL:-production}"
+sed -i "s/\"expo-channel-name\": \"production\"/\"expo-channel-name\": \"$CHANNEL\"/" "$WORK/app/app.json"
 (cd "$WORK/app" && CI=1 bunx expo prebuild --platform android --clean --no-install)
 in_docker -w /work/app/android "$IMAGE" sh -c "
 	PW=\$(cat /keys/password)
@@ -24,6 +27,11 @@ in_docker -w /work/app/android "$IMAGE" sh -c "
 		-Pandroid.injected.signing.store.file=/keys/release.keystore -Pandroid.injected.signing.store.password=\$PW \
 		-Pandroid.injected.signing.key.alias=powercycle -Pandroid.injected.signing.key.password=\$PW"
 VERSION=$(bun -p 'require("./app.json").expo.version')
+if [ "$CHANNEL" != production ]; then
+	cp "$WORK/app/android/app/build/outputs/apk/release/app-release.apk" "powercycle-$VERSION-$CHANNEL.apk"
+	echo "Built powercycle-$VERSION-$CHANNEL.apk"
+	exit 0
+fi
 cp "$WORK/app/android/app/build/outputs/apk/release/app-release.apk" "powercycle-$VERSION.apk"
 ./scripts/native-fingerprint.sh > native-fingerprint.txt
 echo "Built powercycle-$VERSION.apk"
