@@ -1,5 +1,6 @@
 import * as Haptics from "expo-haptics";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
+import { ArrowLeft, Check, Play, Plus, Repeat2, Undo2 } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { Platform, useWindowDimensions } from "react-native";
 import * as a from "../engine/actions";
@@ -7,9 +8,9 @@ import { estimateMax, increment, roundTo } from "../engine/maths";
 import { currentSet, type Exercise, exercisesOf, preferredExercise, prefill } from "../engine/query";
 import type { Rest, Session, SetLog } from "../engine/types";
 import { act, actUndoable, clearUndo, undo, useCanUndo, useData } from "../store";
-import { Button, Fill, Panel, Row, Screen, Section, Sheet, Stack, T, TextField, WideButton } from "../ui/core";
+import { Button, Panel, Row, Screen, Sheet, Stack, Stats, T, Tag, TextField, WideButton } from "../ui/core";
 import { DidFields, EditSet } from "../ui/EditSet";
-import { clock, HeatBars, Hero, LiftTabs, load, midSentence, RestTimer, SessionLog, SetTable } from "../ui/log";
+import { ExerciseLog, HeatBars, Hero, LiftTabs, load, midSentence, RestTimer, repsPlan, SessionLog } from "../ui/log";
 
 const buzz = (kind: "tap" | "over") => {
 	if (Platform.OS === "web") return;
@@ -20,8 +21,8 @@ const buzz = (kind: "tap" | "over") => {
 	run.catch(() => {});
 };
 
-/** Rest left, and time since the last set. Both come from saved times, so they survive a lock or restart. */
-function useRest(rest: Rest | null, since: number | null) {
+/** Counts rest from saved times, so it survives a lock or restart. It runs until you start the next set. */
+function useRest(rest: Rest | null) {
 	const [now, setNow] = useState(Date.now);
 	const endsAt = rest?.endsAt ?? 0;
 	useEffect(() => {
@@ -37,11 +38,8 @@ function useRest(rest: Rest | null, since: number | null) {
 		}, 250);
 		return () => clearInterval(t);
 	}, [endsAt]);
-	return { left: Math.max(0, (endsAt - now) / 1000), sinceLast: since ? Math.max(0, (now - since) / 1000) : null };
+	return { left: Math.max(0, (endsAt - now) / 1000), over: Math.max(0, (now - endsAt) / 1000) };
 }
-
-const repsPlan = (s: SetLog) =>
-	s.planRepsMax > s.planReps ? `${s.planReps}–${s.planRepsMax}` : `${s.planReps}${s.amrap ? "+" : ""}`;
 
 /** What an all-out set says about your max. */
 function maxNote(s: SetLog) {
@@ -67,7 +65,7 @@ function Lift({ session, set, exercises, onLeave }: Props & { set: SetLog }) {
 	const d = useData();
 	const canUndo = useCanUndo();
 	const last = d.rest ? d.sets[d.rest.setId] : undefined;
-	const { left, sinceLast } = useRest(d.rest, last?.doneAt ?? null);
+	const { left, over } = useRest(d.rest);
 	const [editing, setEditing] = useState<string | null>(null);
 	const [swapping, setSwapping] = useState(false);
 	const [looking, setLooking] = useState<number | null>(null);
@@ -81,15 +79,15 @@ function Lift({ session, set, exercises, onLeave }: Props & { set: SetLog }) {
 	const pct = set.kind === "main" ? round?.sets[set.idx]?.pct : undefined;
 	const target = repsPlan(set);
 	// While resting, the set you just did stays open for correcting, even if it was another exercise.
-	const resting = left > 0 && last !== undefined;
+	const resting = last !== undefined;
 	const shown = looking ?? (resting ? last.ex : set.ex);
 	const exercise = exercises.find((e) => e.ex === shown);
 	const after = exercises.find((e) => e.ex !== set.ex && e.sets.some((x) => x.status === "pending"));
 	const changing = resting && last.ex !== set.ex;
 
 	const once = (work: () => void) => {
-		// Ignore a bounce: nobody does a set in under a second.
-		if (Date.now() - lastTap.current < 900) return;
+		// Only a double tap is ignored. Anything slower was meant, and undo covers the rest.
+		if (Date.now() - lastTap.current < 250) return;
 		lastTap.current = Date.now();
 		buzz("tap");
 		setLooking(null);
@@ -114,24 +112,28 @@ function Lift({ session, set, exercises, onLeave }: Props & { set: SetLog }) {
 	return (
 		<>
 			<Screen
+				title={day?.name ?? "Workout"}
+				note={`Round ${session.round + 1}`}
+				back={{ icon: ArrowLeft, label: "Home", onPress: onLeave }}
 				top={<LiftTabs exercises={exercises} current={shown} onPick={pick} />}
-				foot={
-					!resting && last && sinceLast !== null ? (
-						<T soft>{`Rest over. ${clock(sinceLast)} since your last set.`}</T>
-					) : null
-				}
 				main={
 					resting
 						? {
 								label: changing ? `Start ${midSentence(set.exercise)}` : `Start set ${set.idx + 1}`,
 								hint: "Start next set",
+								icon: Play,
 								pct,
 								onPress: () => once(() => act(a.endRest)),
 							}
-						: { label: "Done", pct, onPress: () => once(() => actUndoable((x, now) => a.completeSet(x, set.id, now))) }
+						: {
+								label: "Done",
+								icon: Check,
+								pct,
+								onPress: () => once(() => actUndoable((x, now) => a.completeSet(x, set.id, now))),
+							}
 				}
 				others={[
-					canUndo ? { label: "Undo", onPress: undo } : { label: "Home", onPress: onLeave },
+					{ label: "Undo", icon: Undo2, onPress: undo, disabled: !canUndo },
 					{
 						label: `Skip set ${set.idx + 1}`,
 						hint: "Skip set",
@@ -152,65 +154,65 @@ function Lift({ session, set, exercises, onLeave }: Props & { set: SetLog }) {
 				]}
 			>
 				{looking !== null && exercise ? (
-					<Section title={exercise.name} note="Tap a set to fix it.">
-						<SetTable sets={exercise.sets} onPick={setEditing} />
-					</Section>
+					<ExerciseLog exercise={exercise} onPick={setEditing} />
 				) : resting && d.rest ? (
-					<Stack gap="l">
-						<RestTimer left={left} total={d.rest.total}>
-							<Button
-								hug
-								label="+30 s"
-								hint="Add 30 seconds of rest"
-								onPress={() => act((x, now) => a.extendRest(x, 30, now))}
-							/>
-						</RestTimer>
+					<>
 						<Panel>
-							<T as="heading">
-								{changing
-									? `You just did ${midSentence(last.exercise)}, set ${last.idx + 1}`
-									: `You just did set ${last.idx + 1}`}
-							</T>
-							<DidFields id={last.id} />
-							{maxNote(last) ? <T>{maxNote(last)}</T> : null}
+							<RestTimer left={left} over={over} total={d.rest.total} />
+							<Row>
+								<Stack gap="xs">
+									<T as="small" soft>
+										{changing ? `Up next: ${midSentence(set.exercise)}` : `Up next: set ${set.idx + 1}`}
+									</T>
+									<T as="load">{load(set.weight, target)}</T>
+								</Stack>
+								{slot ? (
+									<Button hug icon={Repeat2} label="Swap" hint="Swap exercise" onPress={() => setSwapping(true)} />
+								) : pct ? (
+									<Tag pct={pct}>{`${Math.round(pct * 100)}% of max`}</Tag>
+								) : null}
+							</Row>
 						</Panel>
-						<Row>
-							<Stack gap="xs">
-								<T soft>{changing ? `Up next, ${midSentence(set.exercise)}` : `Up next, set ${set.idx + 1}`}</T>
-								<T as="load">{load(set.weight, target)}</T>
-							</Stack>
-							{slot ? <Button hug label="Swap" hint="Swap exercise" onPress={() => setSwapping(true)} /> : null}
-						</Row>
-					</Stack>
-				) : (
-					<Stack gap="m">
-						<Hero
-							value={set.weight ? String(set.weight) : "Bodyweight"}
-							unit={set.weight ? set.unit : ""}
-							label={`${set.weight || "Bodyweight"}${set.weight ? ` ${set.unit}` : ""} × ${target}`}
+						<Panel
+							title={
+								changing ? `You did ${midSentence(last.exercise)}, set ${last.idx + 1}` : `You did set ${last.idx + 1}`
+							}
+							note={maxNote(last) ?? "Saved. Change it if it went differently."}
 						>
-							<T as="title" plain>{`${target} ${target === "1" ? "rep" : "reps"}`}</T>
-						</Hero>
+							<DidFields id={last.id} />
+						</Panel>
+					</>
+				) : (
+					<Panel
+						title={`Set ${set.idx + 1} of ${exercise?.sets.length ?? 0}`}
+						side={pct ? <Tag pct={pct}>{`${Math.round(pct * 100)}% of max`}</Tag> : undefined}
+					>
 						<Stack gap="xs">
-							<T>
-								{slot
-									? `Stop ${slot.reserve[0]} to ${slot.reserve[1]} reps short of failure.`
-									: `${Math.round((pct ?? 0) * 100)}% of your max.${set.amrap ? " As many good reps as you can." : ""}`}
-							</T>
-							{note ? <T soft>{note}</T> : null}
+							<Hero
+								value={set.weight ? String(set.weight) : "Bodyweight"}
+								unit={set.weight ? set.unit : ""}
+								label={`${set.weight || "Bodyweight"}${set.weight ? ` ${set.unit}` : ""} × ${target}`}
+							/>
+							<T as="title" plain>{`${target} ${target === "1" ? "rep" : "reps"}`}</T>
 						</Stack>
+						{slot || set.amrap || note ? (
+							<Stack gap="xs">
+								{slot ? <T>{`Stop ${slot.reserve[0]} to ${slot.reserve[1]} reps short of failure.`}</T> : null}
+								{set.amrap ? <T>As many good reps as you can.</T> : null}
+								{note ? <T soft>{note}</T> : null}
+							</Stack>
+						) : null}
 						{slot ? (
 							<Row>
-								<Button hug label="Swap exercise" onPress={() => setSwapping(true)} />
+								<Button hug icon={Repeat2} label="Swap exercise" onPress={() => setSwapping(true)} />
 							</Row>
 						) : null}
-					</Stack>
+					</Panel>
 				)}
 				{looking === null && exercise ? (
-					<>
-						<Fill />
+					<Panel>
 						<HeatBars
-							tall={resting ? 84 : Math.max(84, Math.min(230, screen - 620))}
+							tall={exercise.kind !== "main" ? 40 : resting ? 72 : Math.max(72, Math.min(200, screen - 690))}
 							bars={exercise.sets.map((s) => {
 								const logged = s.status !== "pending";
 								return {
@@ -218,7 +220,6 @@ function Lift({ session, set, exercises, onLeave }: Props & { set: SetLog }) {
 									pct: s.kind === "main" ? round?.sets[s.idx]?.pct : undefined,
 									weight: s.weight,
 									reps: s.status === "done" ? s.reps : repsPlan(s),
-									rest: s.restedSec === null ? "" : clock(s.restedSec),
 									state:
 										s.status === "done"
 											? "done"
@@ -234,7 +235,7 @@ function Lift({ session, set, exercises, onLeave }: Props & { set: SetLog }) {
 								};
 							})}
 						/>
-					</>
+					</Panel>
 				) : null}
 			</Screen>
 			{editing ? <EditSet id={editing} onClose={() => setEditing(null)} /> : null}
@@ -288,38 +289,49 @@ function Summary({ session, exercises, onLeave }: Props) {
 		clearUndo();
 		onLeave();
 	};
+	const minutes = last ? Math.max(1, Math.round(((last.doneAt ?? session.startedAt) - session.startedAt) / 60_000)) : 0;
+	const volume = done.reduce((sum, s) => sum + s.weight * s.reps, 0);
+	const max = best ? roundTo(estimateMax(best.weight, best.reps), increment(best.unit)) : null;
 	const note = !done.length
-		? "Finishing now won't save this workout."
+		? "Nothing logged, so finishing won't save this workout."
 		: !mainDone
 			? `No ${day?.name.toLowerCase()} sets done, so this workout stays next.`
-			: best
-				? maxNote(best)
-				: null;
+			: undefined;
 	return (
 		<Screen
-			title={done.length ? `${done.length} ${done.length === 1 ? "set" : "sets"} done` : "Nothing logged"}
-			note={note ?? undefined}
-			main={{ label: "Finish workout", onPress: finish }}
-			others={canUndo ? [{ label: "Undo", onPress: undo }] : []}
+			title={done.length ? "Workout done" : "Nothing logged"}
+			note={note ?? `${day?.name}, round ${session.round + 1}`}
+			main={{ label: "Finish workout", icon: Check, onPress: finish }}
+			others={[{ label: "Undo", icon: Undo2, onPress: undo, disabled: !canUndo }]}
 		>
+			{done.length ? (
+				<Stats
+					items={[
+						{ label: done.length === 1 ? "Set" : "Sets", value: String(done.length) },
+						{ label: `Total ${done[0]?.unit ?? ""}`, value: volume.toLocaleString() },
+						max
+							? { label: "Est. max", value: String(max) }
+							: { label: minutes === 1 ? "Minute" : "Minutes", value: String(minutes) },
+					]}
+				/>
+			) : null}
 			{last ? (
-				<Section title={`Your last set: ${midSentence(last.exercise)}, set ${last.idx + 1}`}>
+				<Panel title={`Last set: ${midSentence(last.exercise)}`} note="Saved. Change it if it went differently.">
 					<DidFields id={last.id} />
-				</Section>
+				</Panel>
 			) : null}
 			<SessionLog sessionId={session.id} />
 			{done.length && extras.length ? (
-				<Section title="Add an accessory" note="Three sets each.">
-					<Stack>
-						{extras.map((x) => (
-							<WideButton
-								key={x.key}
-								label={`Add ${midSentence(preferredExercise(d, x))}`}
-								onPress={() => actUndoable((y, now) => a.addExtra(y, session.id, x.key, now))}
-							/>
-						))}
-					</Stack>
-				</Section>
+				<Panel title="Add an accessory" note="Three sets each.">
+					{extras.map((x) => (
+						<WideButton
+							key={x.key}
+							icon={Plus}
+							label={preferredExercise(d, x)}
+							onPress={() => actUndoable((y, now) => a.addExtra(y, session.id, x.key, now))}
+						/>
+					))}
+				</Panel>
 			) : null}
 		</Screen>
 	);

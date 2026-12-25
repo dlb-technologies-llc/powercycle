@@ -1,9 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
 
 const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true });
-/** Buttons that log ignore bounces, so wait like a person would. */
+/** Quick, but slower than a double tap. */
 const tap = async (page: Page, name: string | RegExp) => {
-	if (["Done", "Start next set"].includes(String(name)) || /Skip/.test(String(name))) await page.waitForTimeout(950);
+	await page.waitForTimeout(260);
 	await button(page, name).click();
 };
 const weight = (page: Page) => page.getByLabel("weight", { exact: true });
@@ -17,7 +17,7 @@ test.beforeEach(async ({ page }) => {
 	await page.getByLabel("Squat max", { exact: true }).fill("315");
 	await tap(page, "Build my cycle");
 });
-const begin = (page: Page) => tap(page, "Start");
+const begin = (page: Page) => tap(page, "Start workout");
 
 test("four maxes build the whole cycle", async ({ page }) => {
 	for (const top of ["270", "285", "300", "220"])
@@ -33,10 +33,9 @@ test("lifting has nothing to choose; resting corrects the set you just did", asy
 	await expect(page.getByRole("timer")).toHaveText(/0:5\d|1:00/);
 	await reps(page).fill("8");
 	await expect(button(page, "Set 1, 140 × 8. Edit")).toBeVisible();
-	await expect(page.getByText("Up next, set 2")).toBeVisible();
+	await expect(page.getByText("Up next: set 2")).toBeVisible();
 	await tap(page, "Start next set");
 	await expect(page.getByRole("heading", { name: "175 lb × 5" })).toBeVisible();
-	await expect(button(page, "Set 1, 140 × 8. Edit")).toContainText("0:0");
 });
 
 test("typing a number replaces it, digit by digit", async ({ page }) => {
@@ -60,7 +59,7 @@ test("choose the second lift and an accessory, skip through, and find it in hist
 	await tap(page, "Done");
 	await tap(page, "Skip the rest and go to Leg extension");
 	await tap(page, "Skip the rest and finish");
-	await expect(page.getByText("2 sets done")).toBeVisible();
+	await expect(page.getByText("Workout done")).toBeVisible();
 	await tap(page, "Finish workout");
 	await expect(page.getByRole("heading", { name: "Bench press" })).toBeVisible();
 	await tap(page, "History");
@@ -92,4 +91,19 @@ test("on a small phone nothing is cut off and the main button stays put", async 
 	expect(await button(page, "Start next set").boundingBox()).toEqual(before);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 	await expect(weight(page)).toBeInViewport({ ratio: 1 });
+});
+
+test("rest runs until you start the next set, and quick taps always count", async ({ page }) => {
+	await page.clock.install();
+	await begin(page);
+	await page.clock.runFor(300);
+	await button(page, "Done").click();
+	await page.clock.runFor(75_000);
+	await expect(page.getByRole("timer")).toHaveText(/\+0:1\d/);
+	await expect(button(page, "Start next set")).toBeVisible();
+	for (const name of ["Start next set", "Done", "Start next set", "Done"]) {
+		await button(page, name).click();
+		await page.clock.runFor(300);
+	}
+	await expect(button(page, /^Set 3, \d+ × 5\. Edit$/)).toBeVisible();
 });
