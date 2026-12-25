@@ -1,3 +1,4 @@
+import { StatusBar } from "expo-status-bar";
 import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
 import { Modal, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -189,6 +190,7 @@ export function Stepper({ value, onChange, label, step, whole, unit, min = 0, si
 	const text = draft ?? String(value);
 	const base = size === "hero" ? (tall ? 108 : 84) : size === "large" ? 44 : 24;
 	const px = text.length > 4 ? base * 0.62 : text.length > 3 ? base * 0.78 : base;
+	const boxHeight = base * 1.12 + 6;
 	return (
 		<View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
 			<StepButton sign="−" label={`Less ${label}`} onPress={() => nudge(-step)} />
@@ -197,7 +199,7 @@ export function Stepper({ value, onChange, label, step, whole, unit, min = 0, si
 					flexGrow: 1,
 					minWidth: size === "row" ? 104 : 0,
 					flexDirection: "row",
-					alignItems: "baseline",
+					alignItems: "flex-end",
 					justifyContent: "center",
 				}}
 			>
@@ -219,16 +221,21 @@ export function Stepper({ value, onChange, label, step, whole, unit, min = 0, si
 						fontSize: px,
 						letterSpacing: -px * 0.02,
 						width: Math.max(size === "row" ? 24 : 36, text.length * px * 0.5 + 8),
-						height: base * 1.12 + 6,
+						height: boxHeight,
+						includeFontPadding: false,
+						textAlignVertical: "center",
 						textAlign: "center",
 						padding: 0,
 						color: tone.ink,
 					}}
 				/>
 				{unit ? (
-					<T as={size === "row" ? "body" : "heading"} soft>
-						{unit}
-					</T>
+					// Android can't line text up with an input's baseline, so place it from the font's metrics.
+					<View style={{ marginBottom: boxHeight / 2 - px * 0.348 - 7 }}>
+						<T as={size === "row" ? "body" : "heading"} soft>
+							{unit}
+						</T>
+					</View>
 				) : null}
 			</View>
 			<StepButton sign="+" label={`More ${label}`} onPress={() => nudge(step)} />
@@ -327,6 +334,7 @@ export function Screen({
 	const inset = useSafeAreaInsets();
 	return (
 		<View style={{ flex: 1, backgroundColor: tone.page, overflow: "hidden" }}>
+			<StatusBar style={tone.statusBar} />
 			{behind}
 			<View
 				style={{
