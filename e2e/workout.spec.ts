@@ -108,13 +108,15 @@ test("rest runs until you start the next set, and quick taps always count", asyn
 	await expect(button(page, /^Set 3, \d+ × 5\. Edit$/)).toBeVisible();
 });
 
-test("one tap on how hard it was sets the next weight", async ({ page }) => {
+test("pick an RPE, and it's kept with the set", async ({ page }) => {
 	await begin(page);
 	await tap(page, "Skip the rest and go to Pause squat");
 	await tap(page, "Done");
+	await expect(page.getByText("Target 7–8")).toBeVisible();
+	const eight = page.getByRole("radio", { name: "RPE 8" });
+	await eight.click();
+	await expect(eight).toBeChecked();
 	await expect(weight(page)).toHaveValue("190");
-	await tap(page, "4 or more left");
-	await expect(page.getByText(/^Next set changed to 195 lb\.$/)).toBeVisible();
-	await tap(page, "2 left");
-	await expect(page.getByText("On target. Same weight next set.")).toBeVisible();
+	await tap(page, "Skip the rest and finish");
+	await expect(page.getByText("RPE 8", { exact: true })).toBeVisible();
 });
