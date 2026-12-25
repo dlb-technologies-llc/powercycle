@@ -1,11 +1,11 @@
-import { Archivo_500Medium } from "@expo-google-fonts/archivo/500Medium";
-import { Archivo_700Bold } from "@expo-google-fonts/archivo/700Bold";
-import { ArchivoBlack_400Regular } from "@expo-google-fonts/archivo-black/400Regular";
+import { HankenGrotesk_500Medium } from "@expo-google-fonts/hanken-grotesk/500Medium";
+import { HankenGrotesk_700Bold } from "@expo-google-fonts/hanken-grotesk/700Bold";
+import { SairaSemiCondensed_600SemiBold } from "@expo-google-fonts/saira-semi-condensed/600SemiBold";
 import { useFonts } from "expo-font";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
-import { AppState, BackHandler, Pressable, View } from "react-native";
+import { AppState, BackHandler, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { closeStale } from "./src/engine/actions";
 import { activeCycle, activeSession } from "./src/engine/query";
@@ -16,7 +16,8 @@ import { Settings } from "./src/screens/Settings";
 import { Setup } from "./src/screens/Setup";
 import { Workout } from "./src/screens/Workout";
 import { act, dismissError, getData, open, useData, useError } from "./src/store";
-import { C, Tx } from "./src/ui/kit";
+import { ErrorBanner, Screen as Page, T } from "./src/ui/core";
+import { neutral } from "./src/ui/theme";
 
 SplashScreen.preventAutoHideAsync();
 let failure: string | null = null;
@@ -30,7 +31,11 @@ setUpRestAlert().catch((e) => console.warn("Rest alert setup:", e));
 type Screen = "home" | "workout" | "history" | "settings" | "setup";
 
 export default function App() {
-	const [ready, fontError] = useFonts({ Archivo_500Medium, Archivo_700Bold, ArchivoBlack_400Regular });
+	const [ready, fontError] = useFonts({
+		HankenGrotesk_500Medium,
+		HankenGrotesk_700Bold,
+		SairaSemiCondensed_600SemiBold,
+	});
 	const show = ready || !!fontError;
 	useEffect(() => {
 		if (show) SplashScreen.hideAsync();
@@ -39,7 +44,7 @@ export default function App() {
 	return (
 		<SafeAreaProvider>
 			<StatusBar style="dark" />
-			<View style={{ flex: 1, backgroundColor: C.key }}>
+			<View style={{ flex: 1, backgroundColor: neutral.control }}>
 				<View style={{ flex: 1, width: "100%", maxWidth: 520, alignSelf: "center" }}>
 					{failure ? <Failed why={failure} /> : <Main />}
 				</View>
@@ -49,13 +54,10 @@ export default function App() {
 }
 
 const Failed = ({ why }: { why: string }) => (
-	<View style={{ flex: 1, justifyContent: "center", padding: 24, gap: 10, backgroundColor: C.paper }}>
-		<Tx bold size={22}>
-			Your training data couldn't be opened
-		</Tx>
-		<Tx>Nothing has been deleted. Don't uninstall the app, since that would erase it.</Tx>
-		<Tx soft>{why}</Tx>
-	</View>
+	<Page title="Your training data couldn't be opened">
+		<T>Nothing has been deleted. Don't uninstall the app, since that would erase it.</T>
+		<T soft>{why}</T>
+	</Page>
 );
 
 function Main() {
@@ -98,25 +100,7 @@ function Main() {
 	return (
 		<>
 			{page}
-			{error ? (
-				<Pressable
-					role="alert"
-					onPress={dismissError}
-					style={{
-						position: "absolute",
-						left: 12,
-						right: 12,
-						bottom: 24,
-						padding: 16,
-						borderRadius: 14,
-						backgroundColor: C.red,
-					}}
-				>
-					<Tx bold style={{ color: C.paper }}>
-						{error}
-					</Tx>
-				</Pressable>
-			) : null}
+			{error ? <ErrorBanner onPress={dismissError}>{error}</ErrorBanner> : null}
 		</>
 	);
 }
