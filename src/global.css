@@ -1,6 +1,9 @@
 @import "tailwindcss";
 @import "uniwind";
 
+/* App.tsx sits outside src, so its classes have to be asked for. */
+@source "../App.tsx";
+
 /* The app is always dark. Every color, font and corner lives here. */
 @theme {
 	--color-background: #0d0a13;
