@@ -1,9 +1,10 @@
+import { ArrowLeft, Trash2 } from "lucide-react-native";
 import { useState } from "react";
 import { deleteSession } from "../engine/actions";
 import { setsOf } from "../engine/query";
 import type { Data, Session } from "../engine/types";
 import { act, clearUndo, useData } from "../store";
-import { Confirm, Fill, Row, Screen, Stack, T, TextLink } from "../ui/core";
+import { Confirm, Expander, Fill, Row, Screen, T, WideButton } from "../ui/core";
 import { HeatStrip, SessionLog } from "../ui/log";
 
 const describe = (d: Data, s: Session) => {
@@ -34,50 +35,47 @@ export function History({ onBack }: { onBack: () => void }) {
 		.filter((s) => s.endedAt !== null && !s.passed)
 		.sort((x, y) => y.startedAt - x.startedAt);
 	return (
-		<Screen title="History" others={[{ label: "Back", onPress: onBack }]}>
+		<Screen title="History" back={{ icon: ArrowLeft, label: "Back", onPress: onBack }}>
 			{past.length ? null : <T>Finished workouts show up here. Tap any set to fix it.</T>}
 			{past.slice(0, limit).map((s) => {
 				const { title, detail, date, pcts } = describe(d, s);
 				const isOpen = open === s.id;
 				return (
-					<Stack key={s.id} gap="m">
-						<TextLink expanded={isOpen} onPress={() => setOpen(isOpen ? null : s.id)}>
+					<Expander
+						key={s.id}
+						open={isOpen}
+						onPress={() => setOpen(isOpen ? null : s.id)}
+						head={
 							<Row gap="m">
 								<HeatStrip pcts={pcts} />
 								<Fill>
 									<Row>
-										<T as="heading">{title}</T>
+										<T as="strong">{title}</T>
 										<T as="small" soft>
 											{date}
 										</T>
 									</Row>
-									<T as="small" soft>
+									<T as="small" soft lines={1}>
 										{detail}
 									</T>
 								</Fill>
 							</Row>
-						</TextLink>
-						{isOpen ? (
-							<>
-								<SessionLog sessionId={s.id} />
-								<Confirm
-									label="Delete workout"
-									sure="Tap again to delete it for good"
-									onPress={() => {
-										act((x) => deleteSession(x, s.id));
-										clearUndo();
-									}}
-								/>
-							</>
-						) : null}
-					</Stack>
+						}
+					>
+						<SessionLog sessionId={s.id} />
+						<Confirm
+							icon={Trash2}
+							label="Delete workout"
+							sure="Tap again to delete it for good"
+							onPress={() => {
+								act((x) => deleteSession(x, s.id));
+								clearUndo();
+							}}
+						/>
+					</Expander>
 				);
 			})}
-			{past.length > limit ? (
-				<TextLink onPress={() => setLimit(limit + 30)}>
-					<T as="strong">Show older workouts</T>
-				</TextLink>
-			) : null}
+			{past.length > limit ? <WideButton label="Show older workouts" onPress={() => setLimit(limit + 30)} /> : null}
 		</Screen>
 	);
 }

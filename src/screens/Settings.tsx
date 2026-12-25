@@ -1,10 +1,11 @@
+import { ArrowLeft, Download, FlagTriangleRight, Trash2, Upload } from "lucide-react-native";
 import { useState } from "react";
 import { Platform } from "react-native";
 import { pickBackup, shareBackup } from "../backup";
 import { endCycle } from "../engine/actions";
 import { type Data, emptyData } from "../engine/types";
 import { act, clearUndo, useData } from "../store";
-import { Confirm, Notice, Screen, Section, WideButton } from "../ui/core";
+import { Confirm, Notice, Panel, Screen, WideButton } from "../ui/core";
 
 export function Settings({ onBack, onEnded }: { onBack: () => void; onEnded: () => void }) {
 	const d = useData();
@@ -18,11 +19,11 @@ export function Settings({ onBack, onEnded }: { onBack: () => void; onEnded: () 
 		return true;
 	};
 	return (
-		<Screen title="Settings" others={[{ label: "Back", onPress: onBack }]}>
+		<Screen title="Settings" back={{ icon: ArrowLeft, label: "Back", onPress: onBack }}>
 			{message ? <Notice>{message}</Notice> : null}
 			{Platform.OS === "web" ? null : (
-				<Section title="Backup" note="Your training lives only on this phone. Save a copy somewhere else now and then.">
-					<WideButton label="Save a backup" onPress={() => attempt(() => shareBackup(d))} />
+				<Panel title="Backup" note="Your training lives only on this phone. Save a copy somewhere else now and then.">
+					<WideButton icon={Upload} label="Save a backup" onPress={() => attempt(() => shareBackup(d))} />
 					{incoming ? (
 						<Confirm
 							label={`Replace everything with ${Object.keys(incoming.sessions).length} workouts`}
@@ -35,12 +36,17 @@ export function Settings({ onBack, onEnded }: { onBack: () => void; onEnded: () 
 							}}
 						/>
 					) : (
-						<WideButton label="Restore a backup" onPress={() => attempt(async () => setIncoming(await pickBackup()))} />
+						<WideButton
+							icon={Download}
+							label="Restore a backup"
+							onPress={() => attempt(async () => setIncoming(await pickBackup()))}
+						/>
 					)}
-				</Section>
+				</Panel>
 			)}
-			<Section title="Cycle" note="Ends this cycle and works out new maxes from what you've done so far.">
+			<Panel title="Cycle" note="Ends this cycle and works out new maxes from what you've done so far.">
 				<Confirm
+					icon={FlagTriangleRight}
 					label="End this cycle early"
 					sure="Tap again to end it"
 					onPress={() => {
@@ -50,16 +56,17 @@ export function Settings({ onBack, onEnded }: { onBack: () => void; onEnded: () 
 						}
 					}}
 				/>
-			</Section>
-			<Section title="Start over" note="Deletes every workout, including any sample data.">
+			</Panel>
+			<Panel title="Start over" note="Deletes every workout, including any sample data.">
 				<Confirm
+					icon={Trash2}
 					label="Delete everything"
 					sure="Tap again to delete it all for good"
 					onPress={() => {
 						if (replace(emptyData())) onEnded();
 					}}
 				/>
-			</Section>
+			</Panel>
 		</Screen>
 	);
 }

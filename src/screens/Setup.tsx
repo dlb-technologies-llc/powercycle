@@ -1,3 +1,4 @@
+import { ArrowLeft } from "lucide-react-native";
 import { useState } from "react";
 import { startCycle } from "../engine/actions";
 import { convert, increment } from "../engine/maths";
@@ -6,7 +7,7 @@ import { sampleData } from "../engine/sample";
 import { LIFTS, type Lift, type Maxes, type Unit } from "../engine/types";
 import { prime } from "../programs/prime";
 import { act, clearUndo, getData } from "../store";
-import { Button, NumberRow, Row, Screen, Stack } from "../ui/core";
+import { Button, List, NumberRow, Panel, Row, Screen } from "../ui/core";
 
 const NAME: Record<Lift, string> = {
 	squat: "Squat",
@@ -64,31 +65,28 @@ export function Setup({ onDone, onBack }: { onDone: () => void; onBack?: () => v
 					: "Four numbers, and your whole cycle is worked out from them."
 			}
 			main={{ label: ready ? "Build my cycle" : "Enter all four lifts", onPress: start }}
-			others={
-				onBack
-					? [{ label: "Back", onPress: onBack }]
-					: prev
-						? []
-						: [{ label: "Look around with sample data", onPress: sample }]
-			}
+			back={onBack ? { icon: ArrowLeft, label: "Back", onPress: onBack } : undefined}
+			others={prev ? [] : [{ label: "Look around with sample data", onPress: sample }]}
 		>
 			<Row>
 				<Button label="Pounds" kind={unit === "lb" ? "selected" : "control"} onPress={() => pick("lb")} />
 				<Button label="Kilos" kind={unit === "kg" ? "selected" : "control"} onPress={() => pick("kg")} />
 			</Row>
-			<Stack gap="xs">
-				{LIFTS.map((l) => (
-					<NumberRow
-						key={l}
-						title={NAME[l]}
-						note={why(l) ?? undefined}
-						label={`${NAME[l]} max`}
-						value={maxes[l]}
-						step={increment(unit)}
-						onChange={(max) => setMaxes((x) => ({ ...x, [l]: max }))}
-					/>
-				))}
-			</Stack>
+			<Panel>
+				<List>
+					{LIFTS.map((l) => (
+						<NumberRow
+							key={l}
+							title={NAME[l]}
+							note={why(l) ?? undefined}
+							label={`${NAME[l]} max`}
+							value={maxes[l]}
+							step={increment(unit)}
+							onChange={(max) => setMaxes((x) => ({ ...x, [l]: max }))}
+						/>
+					))}
+				</List>
+			</Panel>
 		</Screen>
 	);
 }
