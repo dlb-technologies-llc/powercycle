@@ -42,18 +42,18 @@ describe("weights", () => {
 });
 
 describe("rest", () => {
-	test("cutting it short records what you took", () => {
+	test("starting early records what you took", () => {
 		let d = done(started());
 		const id = d.rest?.setId ?? "";
 		d = a.endRest(d, T + 41_000);
 		expect(d.rest).toBeNull();
 		expect(d.sets[id]?.restedSec).toBe(41);
 	});
-	test("resting longer is recorded too, without counting the set", () => {
+	test("rest keeps going past the timer until you start", () => {
 		const d = done(started());
 		const id = d.rest?.setId ?? "";
-		expect(done(d, T + 200_000).sets[id]?.restedSec).toBe(180); // next set is 5 reps, about 20 seconds
-		expect(done(d, T + 65_000).sets[id]?.restedSec).toBe(60); // never less than the timer that ran out
+		expect(d.rest?.total).toBe(60);
+		expect(a.endRest(d, T + 200_000).sets[id]?.restedSec).toBe(200);
 	});
 });
 

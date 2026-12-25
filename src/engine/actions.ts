@@ -168,14 +168,12 @@ const refocus = (d: Data, sessionId: string, now: number): Data => {
 const pendingAfter = (d: Data, s: SetLog) =>
 	setsOf(d, s.sessionId).filter((x) => x.ex === s.ex && x.status === "pending" && x.id !== s.id);
 
-/** Rough time under the bar, so it isn't counted as rest. */
-const SECONDS_PER_REP = 4;
 const recordRest = (d: Data, seconds: number, now: number): Data => {
 	const s = d.rest && d.sets[d.rest.setId];
 	return s ? putSets(d, [{ ...s, restedSec: Math.max(0, Math.round(seconds)), updatedAt: now }]) : d;
 };
 
-/** Cut rest short and go. Records what you took. */
+/** Rest lasts until you start the next set, long or short, and records what you took. */
 export function endRest(d: Data, now: number): Data {
 	const s = d.rest && d.sets[d.rest.setId];
 	return s ? { ...recordRest(d, (now - (s.doneAt ?? now)) / 1000, now), rest: null } : d;
@@ -184,20 +182,11 @@ export function endRest(d: Data, now: number): Data {
 export function completeSet(d: Data, setId: string, now: number): Data {
 	const s = d.sets[setId];
 	if (s?.status !== "pending") return d;
-	// Rest ran its course: count until now, less the time the set itself took.
-	const before = d.rest && d.sets[d.rest.setId];
-	const rested =
-		d.rest && before
-			? recordRest(
-					d,
-					Math.max(
-						Math.min(d.rest.total, (now - (before.doneAt ?? now)) / 1000),
-						(now - (before.doneAt ?? now)) / 1000 - s.reps * SECONDS_PER_REP,
-					),
-					now,
-				)
-			: d;
-	const next = refocus(putSets(rested, [{ ...s, status: "done", doneAt: now, updatedAt: now }]), s.sessionId, now);
+	const next = refocus(
+		putSets(endRest(d, now), [{ ...s, status: "done", doneAt: now, updatedAt: now }]),
+		s.sessionId,
+		now,
+	);
 	const session = next.sessions[s.sessionId];
 	const more = session && currentSet(next, session);
 	return { ...next, rest: more ? { endsAt: now + s.restSec * 1000, total: s.restSec, setId } : null };
@@ -318,11 +307,6 @@ export function closeStale(d: Data, now: number): Data {
 	return next;
 }
 
-export const extendRest = (d: Data, seconds: number, now: number): Data => {
-	if (!d.rest) return d;
-	const endsAt = Math.max(now, d.rest.endsAt) + seconds * 1000;
-	return { ...d, rest: { ...d.rest, endsAt, total: Math.max(d.rest.total, (endsAt - now) / 1000) } };
-};
 export const changeSettings = (d: Data, s: Partial<Settings>): Data => ({ ...d, settings: { ...d.settings, ...s } });
 
 /** Reverses one action (before → after) while keeping anything else you've changed since. */
