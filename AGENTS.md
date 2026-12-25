@@ -19,7 +19,8 @@ Expo ships breaking changes every SDK release. APIs you remember are likely rena
 
 - Most changes: `bun run ship "What changed"`. Installed apps download it and offer a restart.
 - If anything native changed (a library with native code, `app.json`, icons), `ship` refuses. Raise `version` and `versionCode`, run `./scripts/build-apk.sh`, commit `native-fingerprint.txt`, and install the APK over the old one. Never uninstall: that erases the training data.
-- Try it on Android before shipping. The phone gets it with no further check.
+- Try it on Android first: `CHANNEL=preview bun run ship "..."` reaches only the preview APK on the emulator. Then ship for real; phones get it with no further check.
+- The test profile (Settings) has its own database. Never let code reach across profiles.
 - An update that adds a database migration can't be rolled back, because older code won't open the newer database.
 
 ## This project
