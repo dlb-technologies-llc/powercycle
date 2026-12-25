@@ -41,6 +41,7 @@ export interface Tone {
 	track: string;
 	accent: string;
 	onAccent: string;
+	statusBar: "light" | "dark";
 }
 export const neutral: Tone = {
 	page: white,
@@ -51,6 +52,7 @@ export const neutral: Tone = {
 	track: "#d3d9de",
 	accent: ink,
 	onAccent: white,
+	statusBar: "dark",
 };
 /** Each lift takes a competition plate color. `deep` is the same color at rest. */
 export const lifts: Record<Lift, { name: string; bright: string; deep: string; pale: string }> = {
@@ -69,6 +71,7 @@ export const restTone = (lift: Lift): Tone => ({
 	track: "#ffffff59",
 	accent: white,
 	onAccent: lifts[lift].deep,
+	statusBar: "light",
 });
 
 /** Competition plate colors, with real relative sizes. */

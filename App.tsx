@@ -3,7 +3,6 @@ import { HankenGrotesk_700Bold } from "@expo-google-fonts/hanken-grotesk/700Bold
 import { SairaSemiCondensed_600SemiBold } from "@expo-google-fonts/saira-semi-condensed/600SemiBold";
 import { useFonts } from "expo-font";
 import * as SplashScreen from "expo-splash-screen";
-import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { AppState, BackHandler, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -43,7 +42,6 @@ export default function App() {
 	if (!show) return null;
 	return (
 		<SafeAreaProvider>
-			<StatusBar style="dark" />
 			<View style={{ flex: 1, backgroundColor: neutral.control }}>
 				<View style={{ flex: 1, width: "100%", maxWidth: 520, alignSelf: "center" }}>
 					{failure ? <Failed why={failure} /> : <Main />}
