@@ -1,6 +1,6 @@
 {
 	"name": "powercycle-app",
-	"version": "0.6.1",
+	"version": "0.7.0",
 	"main": "index.ts",
 	"dependencies": {
 		"@expo-google-fonts/geist": "^0.4.2",
@@ -25,6 +25,7 @@
 		"expo-sqlite": "~58.0.20",
 		"expo-status-bar": "~58.0.6",
 		"expo-system-ui": "~58.0.7",
+		"expo-updates": "~58.0.25",
 		"lucide-react-native": "^1.96.0",
 		"react": "19.3.0",
 		"react-dom": "19.3.0",
@@ -48,6 +49,7 @@
 		"typescript": "~6.0.3"
 	},
 	"scripts": {
+		"ship": "./scripts/ship-update.sh",
 		"start": "expo start",
 		"phone": "expo start --tunnel",
 		"web": "expo start --web",

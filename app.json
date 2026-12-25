@@ -3,15 +3,18 @@
 		"name": "PowerCycle",
 		"slug": "powercycle",
 		"scheme": "powercycle",
-		"version": "0.6.1",
+		"version": "0.7.0",
 		"orientation": "portrait",
 		"icon": "./assets/icon.png",
 		"userInterfaceStyle": "dark",
 		"backgroundColor": "#0d0a13",
-		"ios": { "supportsTablet": true, "bundleIdentifier": "dev.powercycle.app" },
+		"ios": {
+			"supportsTablet": true,
+			"bundleIdentifier": "dev.powercycle.app"
+		},
 		"android": {
 			"package": "dev.powercycle.app",
-			"versionCode": 7,
+			"versionCode": 8,
 			"permissions": ["android.permission.USE_EXACT_ALARM", "android.permission.VIBRATE"],
 			"adaptiveIcon": {
 				"backgroundColor": "#0d0a13",
@@ -19,19 +22,45 @@
 				"monochromeImage": "./assets/icon-mono.png"
 			}
 		},
-		"web": { "favicon": "./assets/favicon.png", "bundler": "metro" },
+		"web": {
+			"favicon": "./assets/favicon.png",
+			"bundler": "metro"
+		},
 		"plugins": [
 			"expo-sqlite",
 			"expo-font",
 			"expo-sharing",
 			[
 				"expo-notifications",
-				{ "icon": "./assets/icon-mono.png", "color": "#0d0a13", "enableRemoteNotifications": false }
+				{
+					"icon": "./assets/icon-mono.png",
+					"color": "#0d0a13",
+					"enableRemoteNotifications": false
+				}
 			],
 			[
 				"expo-splash-screen",
-				{ "backgroundColor": "#0d0a13", "image": "./assets/icon-foreground.png", "imageWidth": 220 }
+				{
+					"backgroundColor": "#0d0a13",
+					"image": "./assets/icon-foreground.png",
+					"imageWidth": 220
+				}
 			]
-		]
+		],
+		"extra": {
+			"eas": {
+				"projectId": "295810fc-12c8-4fd9-b2fb-1a51cc14be08"
+			}
+		},
+		"owner": "davidlbowman",
+		"runtimeVersion": {
+			"policy": "appVersion"
+		},
+		"updates": {
+			"url": "https://u.expo.dev/295810fc-12c8-4fd9-b2fb-1a51cc14be08",
+			"requestHeaders": {
+				"expo-channel-name": "production"
+			}
+		}
 	}
 }

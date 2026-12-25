@@ -5,10 +5,12 @@ import { pickBackup, shareBackup } from "../backup";
 import { endCycle } from "../engine/actions";
 import { type Data, emptyData } from "../engine/types";
 import { act, clearUndo, useData } from "../store";
-import { Confirm, Notice, Panel, Screen, WideButton } from "../ui/core";
+import { Confirm, Notice, Panel, Screen, T, WideButton } from "../ui/core";
+import { versionNote } from "../updates";
 
 export function Settings({ onBack, onEnded }: { onBack: () => void; onEnded: () => void }) {
 	const d = useData();
+	const version = versionNote();
 	const [message, setMessage] = useState<string | null>(null);
 	const [incoming, setIncoming] = useState<Data | null>(null);
 	const attempt = (work: () => Promise<void>) =>
@@ -67,6 +69,11 @@ export function Settings({ onBack, onEnded }: { onBack: () => void; onEnded: () 
 					}}
 				/>
 			</Panel>
+			{version ? (
+				<T as="small" soft>
+					{version}
+				</T>
+			) : null}
 		</Screen>
 	);
 }

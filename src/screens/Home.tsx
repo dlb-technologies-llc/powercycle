@@ -1,4 +1,4 @@
-import { History, Play, Settings as SettingsIcon, SkipForward } from "lucide-react-native";
+import { History, Play, RotateCw, Settings as SettingsIcon, SkipForward } from "lucide-react-native";
 import { useState } from "react";
 import * as a from "../engine/actions";
 import { percentOf } from "../engine/maths";
@@ -14,14 +14,16 @@ import {
 import type { Cycle, Slot } from "../engine/types";
 import { askToNotify } from "../rest-alert";
 import { act, clearUndo, useData } from "../store";
-import { type Action, Choice, List, Panel, Screen, Tag } from "../ui/core";
+import { type Action, Choice, List, Panel, Screen, Tag, WideButton } from "../ui/core";
 import { CycleTable, HeatBars, load } from "../ui/log";
+import { restart, useUpdateReady } from "../updates";
 
 type Go = (to: "workout" | "history" | "settings" | "setup") => void;
 type Spot = { round: number; day: number };
 
 export function Home({ cycle, open, go }: { cycle: Cycle; open: boolean; go: Go }) {
 	const d = useData();
+	const updated = useUpdateReady();
 	const next = nextWorkout(d, cycle);
 	const [picked, setPicked] = useState<Spot | null>(null);
 	// Your picks for today. Until you touch them, they follow what you did last time.
@@ -95,6 +97,11 @@ export function Home({ cycle, open, go }: { cycle: Cycle; open: boolean; go: Go 
 				{ icon: SettingsIcon, label: "Settings", onPress: () => go("settings") },
 			]}
 		>
+			{updated && !live ? (
+				<Panel title="Update ready" note="Your workouts stay as they are.">
+					<WideButton icon={RotateCw} label="Restart to update" onPress={() => void restart().catch(() => {})} />
+				</Panel>
+			) : null}
 			{day && round ? (
 				<Panel
 					title="Main lift"

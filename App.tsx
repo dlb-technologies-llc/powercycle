@@ -20,6 +20,7 @@ import { Setup } from "./src/screens/Setup";
 import { Workout } from "./src/screens/Workout";
 import { act, dismissError, getData, open, useData, useError } from "./src/store";
 import { ErrorBanner, Screen as Page, T } from "./src/ui/core";
+import { watchForUpdates } from "./src/updates";
 
 Uniwind.setTheme("dark");
 SplashScreen.preventAutoHideAsync();
@@ -82,6 +83,8 @@ function Main() {
 		});
 		return () => sub.remove();
 	}, []);
+
+	useEffect(watchForUpdates, []);
 
 	const page = !cycle ? (
 		<Setup key="first" onDone={home} />
