@@ -3,18 +3,18 @@
 		"name": "PowerCycle",
 		"slug": "powercycle",
 		"scheme": "powercycle",
-		"version": "0.3.0",
+		"version": "0.4.0",
 		"orientation": "portrait",
 		"icon": "./assets/icon.png",
-		"userInterfaceStyle": "light",
-		"backgroundColor": "#ffffff",
+		"userInterfaceStyle": "dark",
+		"backgroundColor": "#150e22",
 		"ios": { "supportsTablet": true, "bundleIdentifier": "dev.powercycle.app" },
 		"android": {
 			"package": "dev.powercycle.app",
-			"versionCode": 3,
+			"versionCode": 4,
 			"permissions": ["android.permission.USE_EXACT_ALARM", "android.permission.VIBRATE"],
 			"adaptiveIcon": {
-				"backgroundColor": "#0f1216",
+				"backgroundColor": "#150e22",
 				"foregroundImage": "./assets/icon-foreground.png",
 				"monochromeImage": "./assets/icon-mono.png"
 			}
@@ -26,11 +26,11 @@
 			"expo-sharing",
 			[
 				"expo-notifications",
-				{ "icon": "./assets/icon-mono.png", "color": "#0f1216", "enableRemoteNotifications": false }
+				{ "icon": "./assets/icon-mono.png", "color": "#150e22", "enableRemoteNotifications": false }
 			],
 			[
 				"expo-splash-screen",
-				{ "backgroundColor": "#0f1216", "image": "./assets/icon-foreground.png", "imageWidth": 220 }
+				{ "backgroundColor": "#150e22", "image": "./assets/icon-foreground.png", "imageWidth": 220 }
 			]
 		]
 	}
