@@ -50,6 +50,11 @@ const SetRow = ({ s, onPick }: { s: SetLog; onPick: (id: string) => void }) => (
 				</T>
 			) : null}
 		</View>
+		{s.repsLeft === null ? null : (
+			<T as="small" soft>
+				{`RPE ${s.repsLeft >= 4 ? "6 or less" : 10 - s.repsLeft}`}
+			</T>
+		)}
 		{s.restedSec === null ? null : (
 			<T as="small" soft>
 				{`${clock(s.restedSec)} rest`}

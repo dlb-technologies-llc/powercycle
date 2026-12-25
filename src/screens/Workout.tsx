@@ -5,11 +5,19 @@ import { useEffect, useRef, useState } from "react";
 import { Platform, useWindowDimensions } from "react-native";
 import * as a from "../engine/actions";
 import { estimateMax, increment, roundTo } from "../engine/maths";
-import { currentSet, type Exercise, exercisesOf, preferredExercise, prefill } from "../engine/query";
+import {
+	currentSet,
+	type Exercise,
+	exercisesOf,
+	isLight,
+	preferredExercise,
+	prefill,
+	reserveFor,
+} from "../engine/query";
 import type { Rest, Session, SetLog } from "../engine/types";
 import { act, actUndoable, clearUndo, undo, useCanUndo, useData } from "../store";
 import { Button, Panel, Row, Screen, Sheet, Stack, Stats, T, Tag, TextField, WideButton } from "../ui/core";
-import { DidFields, EditSet } from "../ui/EditSet";
+import { DidFields, EditSet, EffortField } from "../ui/EditSet";
 import { ExerciseLog, HeatBars, Hero, LiftTabs, load, midSentence, RestTimer, repsPlan, SessionLog } from "../ui/log";
 
 const buzz = (kind: "tap" | "over") => {
@@ -78,6 +86,9 @@ function Lift({ session, set, exercises, onLeave }: Props & { set: SetLog }) {
 	const round = cycle?.program.rounds[session.round];
 	const pct = set.kind === "main" ? round?.sets[set.idx]?.pct : undefined;
 	const target = repsPlan(set);
+	const light = isLight(cycle, session.round);
+	const reserve = slot && reserveFor(slot, light);
+	const rpe = reserve && `RPE ${10 - reserve[1]}–${10 - reserve[0]}`;
 	// While resting, the set you just did stays open for correcting, even if it was another exercise.
 	const resting = last !== undefined;
 	const shown = looking ?? (resting ? last.ex : set.ex);
@@ -99,15 +110,19 @@ function Lift({ session, set, exercises, onLeave }: Props & { set: SetLog }) {
 			act((x, now) => a.focusExercise(x, session.id, ex, now));
 		} else setLooking(ex);
 	};
-	const past = cycle && day && slot && set.idx === 0 ? prefill(d, cycle, day.lift, slot, set.exercise) : null;
+	const past = cycle && day && slot && set.idx === 0 ? prefill(d, cycle, day.lift, slot, set.exercise, light) : null;
 	const note =
 		past?.why === "guess"
-			? "First time, so this is an estimate. Record what you use and it becomes your number."
+			? "First time, so this weight is a guess. Rate the set and the next one adjusts."
 			: past?.why === "up"
-				? "Up from last time. You hit every rep."
-				: past?.why === "last"
-					? "Same as last time."
-					: null;
+				? "Up from last time. You had more in you."
+				: past?.why === "down"
+					? "Down a little. Last time was harder than planned."
+					: past?.why === "light"
+						? "Light week, so take it easy."
+						: past?.why === "last"
+							? "Same as last time."
+							: null;
 
 	return (
 		<>
@@ -162,7 +177,9 @@ function Lift({ session, set, exercises, onLeave }: Props & { set: SetLog }) {
 							<Row>
 								<Stack gap="xs">
 									<T as="small" soft>
-										{changing ? `Up next: ${midSentence(set.exercise)}` : `Up next: set ${set.idx + 1}`}
+										{changing
+											? `Up next: ${midSentence(set.exercise)}${rpe ? `, ${rpe}` : ""}`
+											: `Up next: set ${set.idx + 1}${rpe ? `, ${rpe}` : ""}`}
 									</T>
 									<T as="load">{load(set.weight, target)}</T>
 								</Stack>
@@ -180,12 +197,13 @@ function Lift({ session, set, exercises, onLeave }: Props & { set: SetLog }) {
 							note={maxNote(last) ?? "Saved. Change it if it went differently."}
 						>
 							<DidFields id={last.id} />
+							<EffortField id={last.id} />
 						</Panel>
 					</>
 				) : (
 					<Panel
 						title={`Set ${set.idx + 1} of ${exercise?.sets.length ?? 0}`}
-						side={pct ? <Tag pct={pct}>{`${Math.round(pct * 100)}% of max`}</Tag> : undefined}
+						side={pct ? <Tag pct={pct}>{`${Math.round(pct * 100)}% of max`}</Tag> : rpe ? <Tag>{rpe}</Tag> : undefined}
 					>
 						<Stack gap="xs">
 							<Hero
@@ -197,8 +215,8 @@ function Lift({ session, set, exercises, onLeave }: Props & { set: SetLog }) {
 						</Stack>
 						{slot || set.amrap || note ? (
 							<Stack gap="xs">
-								{slot ? <T>{`Stop ${slot.reserve[0]} to ${slot.reserve[1]} reps short of failure.`}</T> : null}
-								{set.amrap ? <T>As many good reps as you can.</T> : null}
+								{reserve ? <T>{`Stop with ${reserve[0]} to ${reserve[1]} reps left.`}</T> : null}
+								{set.amrap ? <T>As many good reps as you can. Stop before one fails.</T> : null}
 								{note ? <T soft>{note}</T> : null}
 							</Stack>
 						) : null}
@@ -318,11 +336,15 @@ function Summary({ session, exercises, onLeave }: Props) {
 			{last ? (
 				<Panel title={`Last set: ${midSentence(last.exercise)}`} note="Saved. Change it if it went differently.">
 					<DidFields id={last.id} />
+					<EffortField id={last.id} />
 				</Panel>
 			) : null}
 			<SessionLog sessionId={session.id} />
 			{done.length && extras.length ? (
-				<Panel title="Add an accessory" note="Three sets each.">
+				<Panel
+					title="Add an accessory"
+					note={`${isLight(d.cycles[session.cycleId], session.round) ? "Two" : "Three"} sets each.`}
+				>
 					{extras.map((x) => (
 						<WideButton
 							key={x.key}
