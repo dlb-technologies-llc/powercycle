@@ -1,0 +1,39 @@
+{
+	"$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+	"files": {
+		"includes": ["**", "!node_modules", "!dist", "!.build", "!docs", "!.expo", "!test-results"]
+	},
+	"formatter": {
+		"indentStyle": "tab",
+		"lineWidth": 120
+	},
+	"overrides": [
+		{
+			"includes": ["src/engine/**", "src/programs/**", "src/storage/sql.ts"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": ["react", "react-*", "expo*", "**/ui/**", "**/screens/**", "**/store"],
+										"message": "The engine stays free of React, Expo and storage."
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		}
+	],
+	"linter": {
+		"rules": {
+			"suspicious": {
+				"noArrayIndexKey": "off"
+			}
+		}
+	}
+}
