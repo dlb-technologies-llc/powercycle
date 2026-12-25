@@ -1,6 +1,6 @@
 import { StatusBar } from "expo-status-bar";
-import { type ReactNode, useEffect, useState } from "react";
-import { Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Keyboard, Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { color, heat, height, onHeat, radius, space, type TypeName, type } from "./theme";
 
@@ -175,6 +175,15 @@ export function Stepper({ value, onChange, label, step, whole, min = 0 }: Steppe
 	// Typing starts from empty with the old number as a hint. Selecting the text instead
 	// loses digits on Android, which reselects it on every keystroke.
 	const [draft, setDraft] = useState<string | null>(null);
+	const input = useRef<TextInput>(null);
+	const typing = draft !== null;
+	// Android's back button hides the keyboard but leaves the field focused, so the next
+	// tap would add digits to the old number instead of starting fresh.
+	useEffect(() => {
+		if (!typing) return;
+		const sub = Keyboard.addListener("keyboardDidHide", () => input.current?.blur());
+		return () => sub.remove();
+	}, [typing]);
 	const nudge = (by: number) => {
 		setDraft(null);
 		onChange(Math.max(min, Number((value + by).toFixed(2))));
@@ -193,6 +202,7 @@ export function Stepper({ value, onChange, label, step, whole, min = 0 }: Steppe
 		>
 			<Nudge label={`Less ${label}`} onPress={() => nudge(-step)} />
 			<TextInput
+				ref={input}
 				aria-label={label}
 				inputMode={whole ? "numeric" : "decimal"}
 				maxFontSizeMultiplier={1.1}
