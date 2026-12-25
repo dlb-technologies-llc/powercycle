@@ -5,8 +5,8 @@ import { nextWorkout, preferredExercise, prefill, roundGoal, usualExtras, workou
 import type { Cycle, Slot } from "../engine/types";
 import { askToNotify } from "../rest-alert";
 import { act, clearUndo, useData } from "../store";
-import { type Action, Choice, Screen, Section, Stack } from "../ui/core";
-import { CycleTable, LoadProfile, load } from "../ui/log";
+import { type Action, Chip, Chips, Screen, Section } from "../ui/core";
+import { CycleTable, HeatBars, load } from "../ui/log";
 
 type Go = (to: "workout" | "history" | "settings" | "setup") => void;
 type Spot = { round: number; day: number };
@@ -84,22 +84,27 @@ export function Home({ cycle, open, go }: { cycle: Cycle; open: boolean; go: Go 
 			others={others}
 		>
 			{day && round ? (
-				<LoadProfile
-					sets={round.sets.map((s, i) => ({
-						id: String(i),
-						pct: s.pct,
-						weight: Math.max(d.settings.bar, percentOf(cycle.maxes[day.lift], s.pct, cycle.unit)),
-						reps: s.reps,
-						amrap: s.amrap,
-					}))}
+				<HeatBars
+					tall={190}
+					bars={round.sets.map((s, i) => {
+						const weight = Math.max(d.settings.bar, percentOf(cycle.maxes[day.lift], s.pct, cycle.unit));
+						const reps = `${s.reps}${s.amrap ? "+" : ""}`;
+						return {
+							id: String(i),
+							pct: s.pct,
+							weight,
+							reps,
+							label: `${load(weight, reps)}, ${Math.round(s.pct * 100)}% of max`,
+						};
+					})}
 				/>
 			) : null}
 			{day && !live ? (
 				<>
 					<Section title="Second lift" note="Weights come from your last time.">
-						<Stack gap="xs">
+						<Chips>
 							{listed.map((name) => (
-								<Choice
+								<Chip
 									key={name}
 									label={name}
 									detail={today(day.secondary, name)}
@@ -107,15 +112,15 @@ export function Home({ cycle, open, go }: { cycle: Cycle; open: boolean; go: Go 
 									onPress={() => setSecond(name)}
 								/>
 							))}
-						</Stack>
+						</Chips>
 					</Section>
 					<Section title="Accessories">
-						<Stack gap="xs">
+						<Chips>
 							{day.extras.map((x) => {
 								const on = chosen.includes(x.key);
 								const name = preferredExercise(d, x);
 								return (
-									<Choice
+									<Chip
 										key={x.key}
 										many
 										label={name}
@@ -125,17 +130,20 @@ export function Home({ cycle, open, go }: { cycle: Cycle; open: boolean; go: Go 
 									/>
 								);
 							})}
-						</Stack>
+						</Chips>
 					</Section>
 				</>
 			) : null}
-			<Section title="Your cycle" note={`Top weight for each workout, in ${cycle.unit === "lb" ? "pounds" : "kilos"}.`}>
+			<Section
+				title="Your cycle"
+				note={`Top weight for each workout, in ${cycle.unit === "lb" ? "pounds" : "kilos"}. Hotter means closer to your max.`}
+			>
 				<CycleTable
 					cycle={cycle}
 					top={(r, x) => {
 						const lift = cycle.program.days[x]?.lift;
 						const pct = Math.max(0, ...(cycle.program.rounds[r]?.sets.map((s) => s.pct) ?? []));
-						return lift ? Math.max(d.settings.bar, percentOf(cycle.maxes[lift], pct, cycle.unit)) : 0;
+						return { pct, weight: lift ? Math.max(d.settings.bar, percentOf(cycle.maxes[lift], pct, cycle.unit)) : 0 };
 					}}
 					state={(r, x) => workoutState(d, cycle, r, x)}
 					at={at}
