@@ -18,16 +18,7 @@ const putSession = (d: Data, s: Session): Data => ({ ...d, sessions: { ...d.sess
 export function startCycle(d: Data, program: Program, unit: Unit, maxes: Maxes, now: number): Data {
 	const ended = activeCycle(d) ? endCycle(d, now) : d;
 	const cycle: Cycle = { id: newId(), program, unit, maxes, startedAt: now, endedAt: null, updatedAt: now };
-	const settings =
-		d.settings.unit === unit
-			? d.settings
-			: {
-					...defaultSettings(unit),
-					restMain: d.settings.restMain,
-					restSecondary: d.settings.restSecondary,
-					restExtra: d.settings.restExtra,
-				};
-	return { ...ended, settings, cycles: { ...ended.cycles, [cycle.id]: cycle } };
+	return { ...ended, settings: defaultSettings(unit), cycles: { ...ended.cycles, [cycle.id]: cycle } };
 }
 
 export function endCycle(d: Data, now: number): Data {
@@ -68,14 +59,21 @@ const slotSets = (
 		weight: fill.weight,
 		reps: fill.reps,
 		restSec,
+		restedSec: null,
 		status: "pending",
 		doneAt: null,
 		updatedAt: now,
 	}));
 };
 
-/** Builds a workout: main lift, then secondary. Extras are only added when asked for. */
-export function planSession(d: Data, cycle: Cycle, round: number, day: number, now: number) {
+/** Builds a workout: main lift, second lift, then any accessories you picked. */
+export interface Choices {
+	/** Which second lift, by name. */
+	secondary?: string;
+	/** Accessory slots to include. */
+	extras?: string[];
+}
+export function planSession(d: Data, cycle: Cycle, round: number, day: number, now: number, choices: Choices = {}) {
 	const session: Session = {
 		id: newId(),
 		cycleId: cycle.id,
@@ -111,6 +109,7 @@ export function planSession(d: Data, cycle: Cycle, round: number, day: number, n
 			reps: s.reps,
 			// Light sets don't need a full rest.
 			restSec: s.pct < 0.7 ? Math.min(60, d.settings.restMain) : d.settings.restMain,
+			restedSec: null,
 			status: "pending",
 			doneAt: null,
 			updatedAt: now,
@@ -126,14 +125,20 @@ export function planSession(d: Data, cycle: Cycle, round: number, day: number, n
 		plan.secondary.sets,
 		d.settings.restSecondary,
 		now,
+		choices.secondary,
 	);
-	return { session, sets: [...main, ...secondary] };
+	const extras = plan.extras
+		.filter((x) => choices.extras?.includes(x.key))
+		.flatMap((x, i) =>
+			slotSets(d, cycle, session, x, "extra", 2 + i, Math.min(x.sets, EXTRA_SETS), d.settings.restExtra, now),
+		);
+	return { session, sets: [...main, ...secondary, ...extras] };
 }
 
-export function startSession(d: Data, round: number, day: number, now: number): Data {
+export function startSession(d: Data, round: number, day: number, now: number, choices: Choices = {}): Data {
 	const cycle = activeCycle(d);
 	if (!cycle || Object.values(d.sessions).some((s) => s.endedAt === null)) return d;
-	const { session, sets } = planSession(d, cycle, round, day, now);
+	const { session, sets } = planSession(d, cycle, round, day, now, choices);
 	return putSets(putSession({ ...d, rest: null }, session), sets);
 }
 
@@ -163,28 +168,47 @@ const refocus = (d: Data, sessionId: string, now: number): Data => {
 const pendingAfter = (d: Data, s: SetLog) =>
 	setsOf(d, s.sessionId).filter((x) => x.ex === s.ex && x.status === "pending" && x.id !== s.id);
 
+/** Rough time under the bar, so it isn't counted as rest. */
+const SECONDS_PER_REP = 4;
+const recordRest = (d: Data, seconds: number, now: number): Data => {
+	const s = d.rest && d.sets[d.rest.setId];
+	return s ? putSets(d, [{ ...s, restedSec: Math.max(0, Math.round(seconds)), updatedAt: now }]) : d;
+};
+
+/** Cut rest short and go. Records what you took. */
+export function endRest(d: Data, now: number): Data {
+	const s = d.rest && d.sets[d.rest.setId];
+	return s ? { ...recordRest(d, (now - (s.doneAt ?? now)) / 1000, now), rest: null } : d;
+}
+
 export function completeSet(d: Data, setId: string, now: number): Data {
 	const s = d.sets[setId];
 	if (s?.status !== "pending") return d;
-	const done: SetLog = { ...s, status: "done", doneAt: now, updatedAt: now };
-	// The program sets main lift weights; for everything else, what you just did fills the next set.
-	const carry =
-		s.kind === "main" ? [] : pendingAfter(d, s).map((x) => ({ ...x, weight: s.weight, reps: s.reps, updatedAt: now }));
-	const next = refocus(putSets(d, [done, ...carry]), s.sessionId, now);
+	// Rest ran its course: count until now, less the time the set itself took.
+	const before = d.rest && d.sets[d.rest.setId];
+	const rested =
+		d.rest && before
+			? recordRest(
+					d,
+					Math.max(
+						Math.min(d.rest.total, (now - (before.doneAt ?? now)) / 1000),
+						(now - (before.doneAt ?? now)) / 1000 - s.reps * SECONDS_PER_REP,
+					),
+					now,
+				)
+			: d;
+	const next = refocus(putSets(rested, [{ ...s, status: "done", doneAt: now, updatedAt: now }]), s.sessionId, now);
 	const session = next.sessions[s.sessionId];
 	const more = session && currentSet(next, session);
 	return { ...next, rest: more ? { endsAt: now + s.restSec * 1000, total: s.restSec, setId } : null };
 }
 
+/** Record what you actually did. Outside the main lift, that also becomes the plan for your next sets. */
 export function editSet(d: Data, setId: string, change: { weight?: number; reps?: number }, now: number): Data {
 	const s = d.sets[setId];
 	if (!s) return d;
-	const edited: SetLog = { ...s, ...change, updatedAt: now };
-	const carry =
-		s.kind === "main" || change.weight === undefined
-			? []
-			: pendingAfter(d, s).map((x) => ({ ...x, weight: edited.weight, updatedAt: now }));
-	return putSets(d, [edited, ...carry]);
+	const carry = s.kind === "main" ? [] : pendingAfter(d, s).map((x) => ({ ...x, ...change, updatedAt: now }));
+	return putSets(d, [{ ...s, ...change, updatedAt: now }, ...carry]);
 }
 
 /** Correct the record after the fact, e.g. a set marked done by mistake. */

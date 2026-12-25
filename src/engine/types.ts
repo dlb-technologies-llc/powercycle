@@ -73,7 +73,9 @@ const SetLog = z.object({
 	amrap: z.boolean(),
 	weight: z.number().min(0),
 	reps: z.number().int().min(0),
+	/** Planned rest after this set, and what you actually took. */
 	restSec: z.number(),
+	restedSec: z.number().nullable().default(null),
 	status: z.enum(["pending", "done", "skipped"]),
 	doneAt: z.number().nullable(),
 	updatedAt: z.number(),
@@ -81,7 +83,6 @@ const SetLog = z.object({
 const Settings = z.object({
 	unit: Unit,
 	bar: z.number().min(0),
-	plates: z.array(z.number().positive()).min(1),
 	restMain: z.number(),
 	restSecondary: z.number(),
 	restExtra: z.number(),
@@ -108,14 +109,9 @@ export type Settings = z.infer<typeof Settings>;
 export type Rest = z.infer<typeof Rest>;
 export type Data = z.infer<typeof Data>;
 
-export const PLATES: Record<Unit, number[]> = {
-	lb: [45, 35, 25, 10, 5, 2.5],
-	kg: [25, 20, 15, 10, 5, 2.5, 1.25],
-};
 export const defaultSettings = (unit: Unit): Settings => ({
 	unit,
 	bar: unit === "lb" ? 45 : 20,
-	plates: PLATES[unit],
 	restMain: 180,
 	restSecondary: 120,
 	restExtra: 90,

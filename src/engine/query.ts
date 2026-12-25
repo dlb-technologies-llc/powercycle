@@ -127,3 +127,18 @@ export function roundGoal(sets: Program["rounds"][number]["sets"]) {
 		? { short: "Light", long: "lighter weights, so you recover" }
 		: { short: reps, long: last?.reps === 1 ? "work up to one heavy rep" : `heavy sets of ${last?.reps}` };
 }
+
+/** Accessories you did the last time you trained this lift, so today starts from there. */
+export function usualExtras(d: Data, cycle: Cycle, day: number): string[] {
+	const plan = cycle.program.days[day];
+	const last = Object.values(d.sessions)
+		.filter((s) => s.endedAt !== null && !s.passed && d.cycles[s.cycleId]?.program.days[s.day]?.lift === plan?.lift)
+		.reduce<Session | null>((a, s) => (!a || s.startedAt > a.startedAt ? s : a), null);
+	if (!plan || !last) return [];
+	const did = new Set(
+		setsOf(d, last.id)
+			.filter((s) => s.kind === "extra" && s.status === "done")
+			.map((s) => s.slot),
+	);
+	return plan.extras.filter((x) => did.has(x.key)).map((x) => x.key);
+}
