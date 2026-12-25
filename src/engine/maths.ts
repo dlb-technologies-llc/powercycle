@@ -16,20 +16,3 @@ export const convert = (weight: number, from: Unit, to: Unit) => {
 	if (from === to) return weight;
 	return roundTo(from === "lb" ? weight * 0.45359237 : weight / 0.45359237, increment(to));
 };
-
-/**
- * The weight that would have hit the effort target, from what you lifted and how many reps you had left.
- * Moves at least one step when you were off target, and never more than 15%, since people misjudge easy sets.
- */
-export function matchEffort(
-	set: { weight: number; reps: number; repsLeft: number; unit: Unit },
-	[fewest, most]: readonly [number, number],
-	aim: number,
-) {
-	const { weight, reps, repsLeft, unit } = set;
-	if (!weight || (repsLeft >= fewest && repsLeft <= most)) return weight;
-	const step = increment(unit);
-	const ideal = (weight * (1 + (reps + repsLeft) / 30)) / (1 + (aim + (fewest + most) / 2) / 30);
-	const capped = roundTo(Math.min(weight * 1.15, Math.max(weight * 0.85, ideal)), step);
-	return repsLeft > most ? Math.max(weight + step, capped) : Math.max(0, Math.min(weight - step, capped));
-}

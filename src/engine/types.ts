@@ -18,7 +18,7 @@ const Slot = z.object({
 	pct: z.number(),
 	sets: z.number().int().positive(),
 	reps: z.tuple([z.number().int(), z.number().int()]),
-	/** Reps left in reserve, [fewest, most]. */
+	/** Reps left in reserve, [fewest, most]. Shown as RPE, which is 10 minus this. */
 	reserve: z.tuple([z.number(), z.number()]),
 });
 const Program = z.object({
@@ -75,8 +75,8 @@ const SetLog = z.object({
 	amrap: z.boolean(),
 	weight: z.number().min(0),
 	reps: z.number().int().min(0),
-	/** How many more reps you could have done, if you said. RPE is 10 minus this. */
-	repsLeft: z.number().int().min(0).nullable().default(null),
+	/** How hard it felt, 1 to 10, if you said. */
+	rpe: z.number().min(1).max(10).nullable().default(null),
 	/** Planned rest after this set, and what you actually took. */
 	restSec: z.number(),
 	restedSec: z.number().nullable().default(null),

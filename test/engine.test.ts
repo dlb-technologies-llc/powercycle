@@ -219,33 +219,32 @@ describe("autofill", () => {
 	});
 });
 
-describe("effort", () => {
+describe("RPE", () => {
 	const second = (round = 0) => {
 		const d = started(round);
 		return a.skipExercise(d, sessionOf(d).id, 0, T);
 	};
-	const rate = (d: Data, change: { weight?: number; reps?: number; repsLeft?: number | null }) => {
+	const rate = (d: Data, change: { weight?: number; reps?: number; rpe?: number | null }) => {
 		const id = now(d).id;
 		return { d: a.editSet(a.completeSet(d, id, T), id, change, T), id };
 	};
-	test("easier than planned moves the next set up, harder moves it down, on target leaves it", () => {
-		const next = (repsLeft: number) => now(rate(second(), { weight: 200, reps: 8, repsLeft }).d).weight;
-		expect([0, 1, 2, 3, 4].map(next)).toEqual([190, 195, 200, 200, 205]); // Epley, by hand: 187.7, 192.6, -, -, 207.4
+	test("is recorded and never changes your weight, now or next time", () => {
+		const { d, id } = rate(second(), { weight: 200, reps: 8, rpe: 5 });
+		expect(d.sets[id]?.rpe).toBe(5);
+		expect(now(d)).toMatchObject({ weight: 200, reps: 8, rpe: null });
+		const next = a.startSession(a.finishSession(d, sessionOf(d).id, T), 1, 0, T + 1);
+		expect(q.exercisesOf(next, sessionOf(next).id)[1]?.sets[0]).toMatchObject({ weight: 200, reps: 8 });
 	});
-	test("changing your mind, or the weight, works it out again", () => {
-		const { d, id } = rate(second(), { weight: 200, reps: 8, repsLeft: 4 });
-		expect(now(a.editSet(d, id, { repsLeft: null }, T)).weight).toBe(200);
-		expect(now(a.editSet(d, id, { weight: 220 }, T)).weight).toBe(230);
+	test("targets are 7 to 8 for the second lift, 8 to 9 for accessories, and easier in a light week", () => {
+		const day = prime.days[0] ?? expect.unreachable();
+		expect(q.targetRpe(day.secondary, false)).toEqual([7, 8]);
+		expect(q.targetRpe(day.extras[0] ?? expect.unreachable(), false)).toEqual([8, 9]);
+		expect(q.targetRpe(day.secondary, true)).toEqual([5, 6]);
 	});
 	test("fixing an early set doesn't overrule a later one", () => {
 		const one = rate(second(), { weight: 200, reps: 8 });
 		const two = rate(one.d, { weight: 210 });
 		expect(now(a.editSet(two.d, one.id, { weight: 180 }, T)).weight).toBe(210);
-	});
-	test("next time starts from how hard the last set was", () => {
-		const { d } = rate(second(), { weight: 200, reps: 8, repsLeft: 4 });
-		const next = a.startSession(a.finishSession(d, sessionOf(d).id, T), 1, 0, T + 1);
-		expect(q.exercisesOf(next, sessionOf(next).id)[1]?.sets[0]).toMatchObject({ weight: 205, reps: 8 });
 	});
 	test("a light week is half the sets and 15% lighter, and isn't used to plan the next one", () => {
 		const { d } = rate(second(), { weight: 200, reps: 8 });

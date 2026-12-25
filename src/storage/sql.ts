@@ -21,7 +21,7 @@ export const MIGRATIONS = [
 		weight REAL NOT NULL, reps INTEGER NOT NULL, restSec INTEGER NOT NULL, status TEXT NOT NULL,
 		doneAt INTEGER, updatedAt INTEGER NOT NULL);`,
 	"ALTER TABLE set_log ADD COLUMN restedSec INTEGER;",
-	"ALTER TABLE set_log ADD COLUMN repsLeft INTEGER;",
+	"ALTER TABLE set_log ADD COLUMN rpe REAL;",
 ];
 
 const TABLES = {

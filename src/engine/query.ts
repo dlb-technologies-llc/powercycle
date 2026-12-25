@@ -1,4 +1,4 @@
-import { convert, estimateMax, increment, matchEffort, percentOf, roundTo } from "./maths";
+import { convert, estimateMax, increment, percentOf, roundTo } from "./maths";
 import { type Cycle, type Data, LIFTS, type Lift, type Program, type Session, type SetLog, type Slot } from "./types";
 
 export const activeCycle = (d: Data) => Object.values(d.cycles).find((c) => c.endedAt === null) ?? null;
@@ -62,9 +62,11 @@ export function setCount(slot: Slot, kind: "secondary" | "extra", light: boolean
 	const full = kind === "extra" ? Math.min(slot.sets, EXTRA_SETS) : slot.sets;
 	return light ? Math.ceil(full / 2) : full;
 }
-/** Reps to leave undone: [fewest, most]. */
-export const reserveFor = (slot: Slot, light: boolean): [number, number] =>
-	light ? [slot.reserve[0] + 2, slot.reserve[1] + 2] : slot.reserve;
+/** The RPE to aim for: [easiest, hardest]. */
+export const targetRpe = (slot: Slot, light: boolean): [number, number] => {
+	const [hardest, easiest] = slot.reserve.map((left) => 10 - left - (light ? 2 : 0));
+	return [easiest ?? 0, hardest ?? 0];
+};
 export const slotOf = (cycle: Cycle | undefined, session: Session | undefined, key: string) => {
 	const day = session && cycle?.program.days[session.day];
 	return day && [day.secondary, ...day.extras].find((x) => x.key === key);
@@ -74,11 +76,13 @@ const LIGHTER = 0.85;
 export interface Prefill {
 	weight: number;
 	reps: number;
-	why: "guess" | "last" | "up" | "down" | "light";
+	why: "guess" | "last" | "up" | "light";
+	/** Your last set of it, to go by. */
+	last: SetLog | null;
 }
 /**
- * Weight and reps for a lift the program sets by effort. Goes up when you did the top of the rep range
- * on every set or had more reps left than planned, and down when it was harder than planned.
+ * Weight and reps for a lift the program sets by effort: what you used last time, or one step up
+ * once you've done the top of the rep range on every set. RPE is recorded, never used to change your weight.
  */
 export function prefill(d: Data, cycle: Cycle, lift: Lift, slot: Slot, exercise: string, light = false): Prefill {
 	const done = Object.values(d.sets)
@@ -90,21 +94,22 @@ export function prefill(d: Data, cycle: Cycle, lift: Lift, slot: Slot, exercise:
 		.sort((a, b) => (b.doneAt ?? 0) - (a.doneAt ?? 0) || b.idx - a.idx);
 	const latest = done[0];
 	const lighten = (p: Prefill): Prefill =>
-		light ? { weight: percentOf(p.weight, LIGHTER, cycle.unit), reps: slot.reps[0], why: "light" } : p;
+		light ? { weight: percentOf(p.weight, LIGHTER, cycle.unit), reps: slot.reps[0], why: "light", last: p.last } : p;
 	if (!latest) {
 		const pct = slot.options.find((o) => o.name === exercise)?.pct ?? slot.pct;
-		return lighten({ weight: percentOf(cycle.maxes[lift], pct, cycle.unit), reps: slot.reps[0], why: "guess" });
+		return lighten({
+			weight: percentOf(cycle.maxes[lift], pct, cycle.unit),
+			reps: slot.reps[0],
+			why: "guess",
+			last: null,
+		});
 	}
 	const weight = convert(latest.weight, latest.unit, cycle.unit);
-	const reps = Math.min(slot.reps[1], Math.max(slot.reps[0], latest.reps));
-	if (latest.repsLeft !== null) {
-		const matched = matchEffort({ ...latest, weight, repsLeft: latest.repsLeft, unit: cycle.unit }, slot.reserve, reps);
-		if (matched !== weight) return lighten({ weight: matched, reps, why: matched > weight ? "up" : "down" });
-	}
 	const then = done.filter((s) => s.sessionId === latest.sessionId);
 	const topped = then.length >= 3 && then.every((s) => s.weight === latest.weight && s.reps >= slot.reps[1]);
-	if (topped && weight > 0) return lighten({ weight: weight + increment(cycle.unit), reps: slot.reps[0], why: "up" });
-	return lighten({ weight, reps: then.at(-1)?.reps ?? slot.reps[0], why: "last" });
+	if (topped && weight > 0)
+		return lighten({ weight: weight + increment(cycle.unit), reps: slot.reps[0], why: "up", last: latest });
+	return lighten({ weight, reps: then.at(-1)?.reps ?? slot.reps[0], why: "last", last: latest });
 }
 
 /** The exercise you last used in this slot, or the program's first choice. */

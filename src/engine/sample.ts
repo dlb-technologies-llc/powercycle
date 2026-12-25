@@ -42,7 +42,8 @@ export function sampleData(now: number): Data {
 				);
 				if (!known && set.idx === 0 && weight) d = a.editSet(d, set.id, { weight, reps: set.planReps + 2 }, t);
 			}
-			if (set.kind !== "main" && chance(0.7)) d = a.editSet(d, set.id, { repsLeft: chance(0.7) ? 2 : 1 }, t);
+			if (set.kind !== "main" && chance(0.7))
+				d = a.editSet(d, set.id, { rpe: chance(0.6) ? 8 : chance(0.5) ? 7 : 9 }, t);
 			t += (set.restSec + set.reps * 4 + (chance(0.3) ? 35 : 4)) * 1000;
 		}
 		const session = activeSession(d);

@@ -7,7 +7,7 @@ import type { Program, Slot } from "../engine/types";
 //   Muscle growth improves closer to failure while strength is much the same (Robinson 2024), so fewer,
 //   harder sets take less time. Published programs load variations this way (e.g. Ripped Body: 3 sets, RPE 7-8).
 // - The light week halves second lifts and accessories. The original only lightens the main lift.
-// - `pct` on slots is only our first-time weight guess. After that the weight comes from what you did.
+// - `pct` on slots is only our first-time weight guess. After that it's what you used last time.
 // Check you have permission from the program's author before publishing this file.
 
 const set = (pct: number, reps: number, amrap = false) => ({ pct, reps, amrap });

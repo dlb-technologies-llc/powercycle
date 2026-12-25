@@ -1,15 +1,5 @@
-import { matchEffort, percentOf } from "./maths";
-import {
-	activeCycle,
-	currentSet,
-	isLight,
-	preferredExercise,
-	prefill,
-	reserveFor,
-	setCount,
-	setsOf,
-	slotOf,
-} from "./query";
+import { percentOf } from "./maths";
+import { activeCycle, currentSet, isLight, preferredExercise, prefill, setCount, setsOf } from "./query";
 import type { Cycle, Data, Maxes, Program, Session, SetLog, Settings, Slot, Unit } from "./types";
 import { defaultSettings } from "./types";
 
@@ -67,7 +57,7 @@ const slotSets = (
 		weight: fill.weight,
 		reps: fill.reps,
 		restSec,
-		repsLeft: null,
+		rpe: null,
 		restedSec: null,
 		status: "pending",
 		doneAt: null,
@@ -118,7 +108,7 @@ export function planSession(d: Data, cycle: Cycle, round: number, day: number, n
 			reps: s.reps,
 			// Light sets don't need a full rest.
 			restSec: s.pct < 0.7 ? Math.min(60, d.settings.restMain) : d.settings.restMain,
-			repsLeft: null,
+			rpe: null,
 			restedSec: null,
 			status: "pending",
 			doneAt: null,
@@ -196,36 +186,21 @@ export function completeSet(d: Data, setId: string, now: number): Data {
 	return { ...next, rest: more ? { endsAt: now + s.restSec * 1000, total: s.restSec, setId } : null };
 }
 
-/** Outside the main lift, your latest set decides the ones after it: same again, or matched to the effort target. */
-function carry(d: Data, s: SetLog, now: number): Data {
-	const session = d.sessions[s.sessionId];
-	const cycle = session && d.cycles[session.cycleId];
-	const slot = slotOf(cycle, session, s.slot);
-	const mates = setsOf(d, s.sessionId).filter((x) => x.ex === s.ex && x.exercise === s.exercise && x.idx > s.idx);
-	if (s.kind === "main" || !session || !slot || mates.some((x) => x.status === "done")) return d;
-	const { repsLeft } = s;
-	const reps = repsLeft === null ? s.reps : Math.min(slot.reps[1], Math.max(slot.reps[0], s.reps));
-	const weight =
-		repsLeft === null
-			? s.weight
-			: matchEffort({ ...s, repsLeft }, reserveFor(slot, isLight(cycle, session.round)), reps);
-	return putSets(
-		d,
-		mates.filter((x) => x.status === "pending").map((x) => ({ ...x, weight, reps, updatedAt: now })),
-	);
-}
-
-/** Record what you actually did. `repsLeft` is how many more you could have done. */
+/** Record what you actually did. Outside the main lift, your latest weight and reps carry to the sets after it. */
 export function editSet(
 	d: Data,
 	setId: string,
-	change: { weight?: number; reps?: number; repsLeft?: number | null },
+	change: { weight?: number; reps?: number; rpe?: number | null },
 	now: number,
 ): Data {
 	const s = d.sets[setId];
 	if (!s) return d;
 	const next = { ...s, ...change, updatedAt: now };
-	return carry(putSets(d, [next]), next, now);
+	const after = setsOf(d, s.sessionId).filter((x) => x.ex === s.ex && x.exercise === s.exercise && x.idx > s.idx);
+	const { rpe: _, ...load } = change;
+	const carries = s.kind !== "main" && Object.keys(load).length > 0 && after.every((x) => x.status !== "done");
+	const rest = carries ? after.filter((x) => x.status === "pending") : [];
+	return putSets(d, [next, ...rest.map((x) => ({ ...x, ...load, updatedAt: now }))]);
 }
 
 /** Correct the record after the fact, e.g. a set marked done by mistake. */

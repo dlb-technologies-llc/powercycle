@@ -4,7 +4,7 @@ import { Data, emptyData } from "../engine/types";
 // The web version is a preview, so browser storage is enough.
 // Add ?sample to the address to look around with sample data. It's kept apart from your own.
 const sample = new URLSearchParams(globalThis.location?.search).has("sample");
-const KEY = sample ? "powercycle-sample-2" : "powercycle";
+const KEY = sample ? "powercycle-sample-3" : "powercycle";
 
 export const openData = (): Data => {
 	const raw = localStorage.getItem(KEY);
