@@ -1,3 +1,4 @@
+import { History, Play, Settings as SettingsIcon, SkipForward } from "lucide-react-native";
 import { useState } from "react";
 import * as a from "../engine/actions";
 import { percentOf } from "../engine/maths";
@@ -5,7 +6,7 @@ import { nextWorkout, preferredExercise, prefill, roundGoal, usualExtras, workou
 import type { Cycle, Slot } from "../engine/types";
 import { askToNotify } from "../rest-alert";
 import { act, clearUndo, useData } from "../store";
-import { type Action, Chip, Chips, Screen, Section } from "../ui/core";
+import { type Action, Choice, List, Panel, Screen, Tag } from "../ui/core";
 import { CycleTable, HeatBars, load } from "../ui/log";
 
 type Go = (to: "workout" | "history" | "settings" | "setup") => void;
@@ -46,20 +47,18 @@ export function Home({ cycle, open, go }: { cycle: Cycle; open: boolean; go: Go 
 		return p.why === "guess" ? "New" : load(p.weight, p.reps);
 	};
 	const isNext = next && at && next.round === at.round && next.day === at.day;
-	const others: Action[] = [
-		{ label: "History", onPress: () => go("history") },
-		{ label: "Settings", onPress: () => go("settings") },
-	];
-	if (at && !live)
-		others.push(
-			isNext
-				? {
-						label: "Skip",
-						hint: "Skip this workout",
-						onPress: () => act((x, now) => a.passWorkout(x, at.round, at.day, now)),
-					}
-				: { label: "Go to next", onPress: () => reset(null) },
-		);
+	const others: Action[] =
+		!at || live
+			? []
+			: isNext
+				? [
+						{
+							label: "Skip this workout",
+							icon: SkipForward,
+							onPress: () => act((x, now) => a.passWorkout(x, at.round, at.day, now)),
+						},
+					]
+				: [{ label: "Go to next workout", onPress: () => reset(null) }];
 
 	const names = day ? [...new Set([secondary, ...day.secondary.options.map((x) => x.name)])] : [];
 	const listed = day
@@ -78,33 +77,43 @@ export function Home({ cycle, open, go }: { cycle: Cycle; open: boolean; go: Go 
 			}
 			main={
 				at
-					? { label: live ? "Continue" : "Start", onPress: start }
+					? { label: live ? "Continue" : "Start workout", icon: Play, onPress: start }
 					: { label: "Set new maxes", onPress: () => go("setup") }
 			}
 			others={others}
+			tools={[
+				{ icon: History, label: "History", onPress: () => go("history") },
+				{ icon: SettingsIcon, label: "Settings", onPress: () => go("settings") },
+			]}
 		>
 			{day && round ? (
-				<HeatBars
-					tall={190}
-					bars={round.sets.map((s, i) => {
-						const weight = Math.max(d.settings.bar, percentOf(cycle.maxes[day.lift], s.pct, cycle.unit));
-						const reps = `${s.reps}${s.amrap ? "+" : ""}`;
-						return {
-							id: String(i),
-							pct: s.pct,
-							weight,
-							reps,
-							label: `${load(weight, reps)}, ${Math.round(s.pct * 100)}% of max`,
-						};
-					})}
-				/>
+				<Panel
+					title="Main lift"
+					note={`From your ${cycle.maxes[day.lift]} ${cycle.unit} max`}
+					side={<Tag>{`${round.sets.length} sets`}</Tag>}
+				>
+					<HeatBars
+						tall={150}
+						bars={round.sets.map((s, i) => {
+							const weight = Math.max(d.settings.bar, percentOf(cycle.maxes[day.lift], s.pct, cycle.unit));
+							const reps = `${s.reps}${s.amrap ? "+" : ""}`;
+							return {
+								id: String(i),
+								pct: s.pct,
+								weight,
+								reps,
+								label: `${load(weight, reps)}, ${Math.round(s.pct * 100)}% of max`,
+							};
+						})}
+					/>
+				</Panel>
 			) : null}
 			{day && !live ? (
 				<>
-					<Section title="Second lift" note="Weights come from your last time.">
-						<Chips>
+					<Panel title="Second lift" note="Pick one. Weights come from last time.">
+						<List>
 							{listed.map((name) => (
-								<Chip
+								<Choice
 									key={name}
 									label={name}
 									detail={today(day.secondary, name)}
@@ -112,15 +121,15 @@ export function Home({ cycle, open, go }: { cycle: Cycle; open: boolean; go: Go 
 									onPress={() => setSecond(name)}
 								/>
 							))}
-						</Chips>
-					</Section>
-					<Section title="Accessories">
-						<Chips>
+						</List>
+					</Panel>
+					<Panel title="Accessories" note="Optional, three sets each.">
+						<List>
 							{day.extras.map((x) => {
 								const on = chosen.includes(x.key);
 								const name = preferredExercise(d, x);
 								return (
-									<Chip
+									<Choice
 										key={x.key}
 										many
 										label={name}
@@ -130,13 +139,13 @@ export function Home({ cycle, open, go }: { cycle: Cycle; open: boolean; go: Go 
 									/>
 								);
 							})}
-						</Chips>
-					</Section>
+						</List>
+					</Panel>
 				</>
 			) : null}
-			<Section
+			<Panel
 				title="Your cycle"
-				note={`Top weight for each workout, in ${cycle.unit === "lb" ? "pounds" : "kilos"}. Hotter means closer to your max.`}
+				note={`Top weight for each workout, in ${cycle.unit === "lb" ? "pounds" : "kilos"}. Brighter is closer to your max.`}
 			>
 				<CycleTable
 					cycle={cycle}
@@ -150,7 +159,7 @@ export function Home({ cycle, open, go }: { cycle: Cycle; open: boolean; go: Go 
 					disabled={!!live}
 					onPick={reset}
 				/>
-			</Section>
+			</Panel>
 		</Screen>
 	);
 }
