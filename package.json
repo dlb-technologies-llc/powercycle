@@ -1,6 +1,6 @@
 {
 	"name": "powercycle-app",
-	"version": "0.6.0",
+	"version": "0.6.1",
 	"main": "index.ts",
 	"dependencies": {
 		"@expo-google-fonts/geist": "^0.4.2",
