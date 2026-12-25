@@ -148,8 +148,8 @@ export function suggestMaxes(d: Data, cycle: Cycle): Record<Lift, MaxSuggestion>
 				cycle.program.days[session.day]?.lift === lift
 			);
 		});
-		const heaviest = tries.toSorted((a, b) => b.weight - a.weight || b.reps - a.reps)[0];
-		const best = tries.toSorted((a, b) => est(b) - est(a))[0];
+		const heaviest = [...tries].sort((a, b) => b.weight - a.weight || b.reps - a.reps)[0];
+		const best = [...tries].sort((a, b) => est(b) - est(a))[0];
 		if (!heaviest || !best) return { current, suggested: current, from: null };
 		const raised = Math.min(roundTo(est(heaviest), step), Math.max(current + step, roundTo(current * MAX_RAISE, step)));
 		if (raised > current) return { current, suggested: raised, from: heaviest };
