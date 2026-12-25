@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import * as a from "../src/engine/actions";
-import { estimateMax, percentOf, plateChange, platesFor } from "../src/engine/maths";
+import { estimateMax, percentOf } from "../src/engine/maths";
 import * as q from "../src/engine/query";
-import { type Data, defaultSettings, emptyData } from "../src/engine/types";
+import { sampleData } from "../src/engine/sample";
+import { Data, emptyData } from "../src/engine/types";
 import { prime } from "../src/programs/prime";
 
 const MAXES = { squat: 315, bench: 225, deadlift: 405, press: 135 };
@@ -33,30 +34,58 @@ describe("weights", () => {
 		expect(percentOf(250, 0.55, "lb")).toBe(140); // 137.5 rounds up
 		expect(percentOf(142.5, 0.85, "kg")).toBe(120);
 	});
-	test("plates", () => {
-		const lb = defaultSettings("lb");
-		expect(platesFor(270, lb).side).toEqual([45, 45, 10, 10, 2.5]);
-		expect(platesFor(45, lb)).toEqual({ side: [], short: 0, belowBar: false });
-		expect(platesFor(40, lb).belowBar).toBe(true);
-		expect(platesFor(142.5, defaultSettings("kg")).side).toEqual([25, 25, 10, 1.25]);
-		expect(platesFor(50, { bar: 45, plates: [45, 10] })).toMatchObject({ side: [], short: 5 });
-	});
-	test("every loadable weight adds up", () => {
-		for (const unit of ["lb", "kg"] as const) {
-			const s = defaultSettings(unit);
-			for (let w = s.bar; w <= 700; w += unit === "lb" ? 5 : 2.5)
-				expect(s.bar + 2 * platesFor(w, s).side.reduce((x, y) => x + y, 0)).toBe(w);
-		}
-	});
-	test("plate changes work from the outside in", () => {
-		expect(plateChange([45, 45, 5], [45, 45, 10, 10, 2.5])).toEqual({ off: [5], on: [10, 10, 2.5] });
-		expect(plateChange([45, 10, 5], [45])).toEqual({ off: [5, 10], on: [] });
-	});
 	test("max estimate", () => {
 		expect(estimateMax(300, 1)).toBe(300);
 		expect(estimateMax(300, 0)).toBe(0);
 		expect(estimateMax(270, 5)).toBe(315);
 	});
+});
+
+describe("rest", () => {
+	test("cutting it short records what you took", () => {
+		let d = done(started());
+		const id = d.rest?.setId ?? "";
+		d = a.endRest(d, T + 41_000);
+		expect(d.rest).toBeNull();
+		expect(d.sets[id]?.restedSec).toBe(41);
+	});
+	test("resting longer is recorded too, without counting the set", () => {
+		const d = done(started());
+		const id = d.rest?.setId ?? "";
+		expect(done(d, T + 200_000).sets[id]?.restedSec).toBe(180); // next set is 5 reps, about 20 seconds
+		expect(done(d, T + 65_000).sets[id]?.restedSec).toBe(60); // never less than the timer that ran out
+	});
+});
+
+test("choices for the day: second lift by name, accessories remembered from last time", () => {
+	let d = a.startSession(fresh(), 0, 0, T, { secondary: "Front squat", extras: ["quads"] });
+	expect(q.exercisesOf(d, sessionOf(d).id).map((e) => [e.name, e.sets.length])).toEqual([
+		["Squat", 6],
+		["Front squat", 6],
+		["Leg extension", 3],
+	]);
+	expect(q.usualExtras(d, cycleOf(d), 0)).toEqual([]);
+	for (let i = 0; i < 15; i++) d = done(d, T + i);
+	d = a.finishSession(d, sessionOf(d).id, T + 20);
+	expect(q.usualExtras(d, cycleOf(d), 0)).toEqual(["quads"]);
+	expect(q.usualExtras(d, cycleOf(d), 1)).toEqual([]);
+});
+
+test("correcting a finished second lift updates the sets after it", () => {
+	let d = started();
+	d = done(a.skipExercise(d, sessionOf(d).id, 0, T));
+	d = a.editSet(d, d.rest?.setId ?? "", { weight: 165, reps: 9 }, T);
+	expect(now(d)).toMatchObject({ weight: 165, reps: 9 });
+});
+
+test("sample data is a full cycle and half of the next, and is valid", () => {
+	const d = sampleData(T);
+	expect(Data.parse(d)).toEqual(d);
+	expect(Object.keys(d.cycles)).toHaveLength(2);
+	expect(Object.keys(d.sessions)).toHaveLength(24);
+	expect(q.nextWorkout(d, cycleOf(d))).toEqual({ round: 2, day: 0 });
+	expect(Math.max(...Object.values(d.sessions).map((s) => s.endedAt ?? 0))).toBeLessThan(T);
+	expect(cycleOf(d).maxes.squat).toBeGreaterThan(315);
 });
 
 describe("a workout", () => {
@@ -230,7 +259,7 @@ describe("the cycle", () => {
 		};
 		expect([at(5), at(4), at(2), at(0), at(15)]).toEqual([315, 315, 290, 315, 315]);
 	});
-	test("switching units swaps the plates", () => {
+	test("switching units swaps the bar", () => {
 		const d = a.startCycle(fresh(), prime, "kg", { squat: 140, bench: 100, deadlift: 180, press: 60 }, T);
 		expect(d.settings).toMatchObject({ unit: "kg", bar: 20 });
 		expect(Object.values(d.cycles).filter((c) => c.endedAt === null)).toHaveLength(1);
