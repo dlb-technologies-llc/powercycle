@@ -15,6 +15,13 @@ Expo ships breaking changes every SDK release. APIs you remember are likely rena
 - Release by merging `staging` into `main` with a merge commit: `git switch main && git merge --no-ff staging`, then switch back. Never squash or rebase.
 - Release only when the owner says so. Never commit directly to `main`.
 
+## Getting changes onto phones
+
+- Most changes: `bun run ship "What changed"`. Installed apps download it and offer a restart.
+- If anything native changed (a library with native code, `app.json`, icons), `ship` refuses. Raise `version` and `versionCode`, run `./scripts/build-apk.sh`, commit `native-fingerprint.txt`, and install the APK over the old one. Never uninstall: that erases the training data.
+- Try it on Android before shipping. The phone gets it with no further check.
+- An update that adds a database migration can't be rolled back, because older code won't open the newer database.
+
 ## This project
 
 Read `README.md` first for the layout and checks. The rules that matter:
