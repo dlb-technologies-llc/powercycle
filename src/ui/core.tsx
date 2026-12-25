@@ -2,16 +2,24 @@ import { StatusBar } from "expo-status-bar";
 import { type ReactNode, useEffect, useState } from "react";
 import { Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { color, height, radius, space, type TypeName, type } from "./theme";
+import { color, heat, height, onHeat, radius, space, type TypeName, type } from "./theme";
 
 // Text and spacing
 
-type TProps = { children: ReactNode; as?: TypeName; soft?: boolean; center?: boolean; lines?: number; tint?: string };
-export const T = ({ children, as = "body", soft, center, lines, tint }: TProps) => (
+type TProps = {
+	children: ReactNode;
+	as?: TypeName;
+	soft?: boolean;
+	center?: boolean;
+	lines?: number;
+	tint?: string /** Looks like a heading, but isn't one to a screen reader. */;
+	plain?: boolean;
+};
+export const T = ({ children, as = "body", soft, center, lines, tint, plain }: TProps) => (
 	<Text
-		role={as === "heading" || as === "title" ? "heading" : undefined}
+		role={plain ? undefined : as === "heading" || as === "title" ? "heading" : undefined}
 		numberOfLines={lines}
-		maxFontSizeMultiplier={as === "title" || as === "load" ? 1.1 : 1.3}
+		maxFontSizeMultiplier={type[as].fontSize > 24 || as === "figure" ? 1 : 1.3}
 		style={[
 			type[as],
 			{
@@ -52,11 +60,15 @@ type ButtonProps = {
 	onPress: () => void;
 	/** What a screen reader says, when the label alone isn't enough. */
 	hint?: string;
+	/** Colors the button by how heavy the set is, as a share of max. */
+	pct?: number;
 	kind?: "action" | "control" | "selected" | "danger";
 	/** Hug the label instead of filling the row. */
 	hug?: boolean;
 };
-export function Button({ label, onPress, hint, kind = "control", hug }: ButtonProps) {
+export function Button({ label, onPress, hint, kind = "control", hug, pct }: ButtonProps) {
+	const paper = pct === undefined ? color.ink : heat(pct);
+	const print = pct === undefined ? color.page : onHeat(pct);
 	const solid = kind === "action" || kind === "selected";
 	return (
 		<Pressable
@@ -73,7 +85,7 @@ export function Button({ label, onPress, hint, kind = "control", hug }: ButtonPr
 				minWidth: 0,
 				alignItems: "center",
 				justifyContent: "center",
-				backgroundColor: solid ? color.ink : color.fill,
+				backgroundColor: solid ? paper : color.fill,
 				opacity: pressed ? 0.7 : 1,
 			})}
 		>
@@ -81,7 +93,7 @@ export function Button({ label, onPress, hint, kind = "control", hug }: ButtonPr
 				as={kind === "action" ? "heading" : "strong"}
 				center
 				lines={2}
-				tint={solid ? color.page : kind === "danger" ? color.danger : color.ink}
+				tint={solid ? print : kind === "danger" ? color.danger : color.ink}
 			>
 				{label}
 			</T>
@@ -143,7 +155,7 @@ const Nudge = ({ plus, label, onPress }: { plus?: boolean; label: string; onPres
 			height: "100%",
 			alignItems: "center",
 			justifyContent: "center",
-			backgroundColor: pressed ? color.line : "transparent",
+			backgroundColor: pressed ? color.track : "transparent",
 		})}
 	>
 		<View style={{ width: 14, height: 2, backgroundColor: color.ink }} />
@@ -173,9 +185,9 @@ export function Stepper({ value, onChange, label, step, whole, min = 0 }: Steppe
 				flexDirection: "row",
 				height: height.control,
 				borderRadius: radius,
-				borderWidth: 1,
-				borderColor: draft === null ? color.track : color.now,
-				backgroundColor: color.page,
+				borderWidth: 2,
+				borderColor: draft === null ? color.raised : color.now,
+				backgroundColor: color.raised,
 				overflow: "hidden",
 			}}
 		>
@@ -185,7 +197,7 @@ export function Stepper({ value, onChange, label, step, whole, min = 0 }: Steppe
 				inputMode={whole ? "numeric" : "decimal"}
 				maxFontSizeMultiplier={1.1}
 				placeholder={String(value)}
-				placeholderTextColor={color.track}
+				placeholderTextColor={color.soft}
 				value={draft ?? String(value)}
 				onFocus={() => setDraft("")}
 				onBlur={() => setDraft(null)}
@@ -195,7 +207,8 @@ export function Stepper({ value, onChange, label, step, whole, min = 0 }: Steppe
 					if (n !== null && n >= min) onChange(whole ? Math.round(n) : n);
 				}}
 				style={[
-					type.heading,
+					type.figure,
+					{ fontSize: 19 },
 					{
 						lineHeight: undefined,
 						flex: 1,
@@ -287,8 +300,8 @@ export const TextField = ({
 
 // Choices
 
-/** One line in a pick list. `many` shows a checkbox, otherwise a radio button. */
-export const Choice = ({
+/** One thing you can pick. `many` means you can have several on at once. */
+export const Chip = ({
 	label,
 	detail,
 	on,
@@ -307,32 +320,30 @@ export const Choice = ({
 		aria-checked={on}
 		onPress={onPress}
 		style={({ pressed }) => ({
-			flexDirection: "row",
-			alignItems: "center",
-			gap: 12,
-			minHeight: height.control,
-			borderTopWidth: 1,
-			borderColor: color.line,
-			opacity: pressed ? 0.6 : 1,
+			minHeight: height.control + 12,
+			justifyContent: "center",
+			paddingHorizontal: space.m,
+			borderRadius: radius,
+			backgroundColor: on ? color.ink : color.fill,
+			opacity: pressed ? 0.7 : 1,
 		})}
 	>
-		<View
-			style={{
-				width: 20,
-				height: 20,
-				borderRadius: many ? 5 : 10,
-				borderWidth: on ? 6 : 1.5,
-				borderColor: on ? color.now : color.track,
-				backgroundColor: color.page,
-			}}
-		/>
-		<View style={{ flex: 1, minWidth: 0 }}>
-			<T as={on ? "strong" : "body"} lines={1}>
-				{label}
+		<T as="strong" tint={on ? color.page : color.ink}>
+			{label}
+		</T>
+		{detail ? (
+			<T as="small" tint={on ? color.raised : color.soft}>
+				{detail}
 			</T>
-		</View>
-		{detail ? <T soft={!on}>{detail}</T> : null}
+		) : null}
 	</Pressable>
+);
+export const Chips = ({ children }: { children: ReactNode }) => (
+	<View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.s }}>{children}</View>
+);
+/** A raised block for the thing you can change right now. */
+export const Panel = ({ children }: { children: ReactNode }) => (
+	<View style={{ backgroundColor: color.fill, borderRadius: radius + 6, padding: space.m, gap: 12 }}>{children}</View>
 );
 
 // Page structure
@@ -340,6 +351,7 @@ export const Choice = ({
 export interface Action {
 	label: string;
 	hint?: string;
+	pct?: number;
 	onPress: () => void;
 }
 /** Every screen: content that scrolls, then one main action and up to three others in the same place. */
@@ -365,13 +377,14 @@ export function Screen({
 		<View
 			style={{ flex: 1, backgroundColor: color.page, paddingTop: inset.top, paddingBottom: inset.bottom + space.m }}
 		>
-			<StatusBar style="dark" />
+			<StatusBar style="light" />
 			{top}
 			<ScrollView
 				keyboardShouldPersistTaps="handled"
 				showsVerticalScrollIndicator={false}
 				style={{ flex: 1 }}
 				contentContainerStyle={{
+					flexGrow: 1,
 					gap: space.xl,
 					paddingHorizontal: space.m,
 					paddingTop: space.l,
@@ -386,9 +399,7 @@ export function Screen({
 				) : null}
 				{children}
 			</ScrollView>
-			<View
-				style={{ gap: space.s, paddingHorizontal: space.m, paddingTop: 12, borderTopWidth: 1, borderColor: color.line }}
-			>
+			<View style={{ gap: space.s, paddingHorizontal: space.m, paddingTop: 12 }}>
 				{foot}
 				{main ? <WideButton kind="action" {...main} /> : null}
 				{others.length ? (
@@ -409,7 +420,14 @@ export const Sheet = ({ title, onClose, children }: { title: string; onClose: ()
 			<View style={{ flex: 1, width: "100%", maxWidth: 520, alignSelf: "center" }}>
 				<Pressable aria-label="Close" onPress={onClose} style={{ flex: 1, backgroundColor: color.scrim }} />
 				<View
-					style={{ backgroundColor: color.page, padding: space.l, paddingBottom: inset.bottom + space.l, gap: space.m }}
+					style={{
+						backgroundColor: color.fill,
+						borderTopLeftRadius: 24,
+						borderTopRightRadius: 24,
+						padding: space.l,
+						paddingBottom: inset.bottom + space.l,
+						gap: space.m,
+					}}
 				>
 					<T as="heading">{title}</T>
 					{children}
@@ -419,7 +437,7 @@ export const Sheet = ({ title, onClose, children }: { title: string; onClose: ()
 	);
 };
 export const Notice = ({ children }: { children: ReactNode }) => (
-	<View role="status" style={{ backgroundColor: color.nowFill, borderRadius: radius, padding: space.m }}>
+	<View role="status" style={{ backgroundColor: color.raised, borderRadius: radius, padding: space.m }}>
 		<T>{children}</T>
 	</View>
 );
