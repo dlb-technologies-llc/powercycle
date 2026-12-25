@@ -1,5 +1,6 @@
-import { InterTight_500Medium } from "@expo-google-fonts/inter-tight/500Medium";
-import { InterTight_600SemiBold } from "@expo-google-fonts/inter-tight/600SemiBold";
+import { EncodeSans_500Medium } from "@expo-google-fonts/encode-sans/500Medium";
+import { EncodeSans_600SemiBold } from "@expo-google-fonts/encode-sans/600SemiBold";
+import { EncodeSansExpanded_700Bold } from "@expo-google-fonts/encode-sans-expanded/700Bold";
 import { useFonts } from "expo-font";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect, useState } from "react";
@@ -29,7 +30,7 @@ setUpRestAlert().catch((e) => console.warn("Rest alert setup:", e));
 type Screen = "home" | "workout" | "history" | "settings" | "setup";
 
 export default function App() {
-	const [ready, fontError] = useFonts({ InterTight_500Medium, InterTight_600SemiBold });
+	const [ready, fontError] = useFonts({ EncodeSans_500Medium, EncodeSans_600SemiBold, EncodeSansExpanded_700Bold });
 	const show = ready || !!fontError;
 	useEffect(() => {
 		if (show) SplashScreen.hideAsync();
@@ -37,7 +38,7 @@ export default function App() {
 	if (!show) return null;
 	return (
 		<SafeAreaProvider>
-			<View style={{ flex: 1, backgroundColor: color.fill }}>
+			<View style={{ flex: 1, backgroundColor: color.page }}>
 				<View style={{ flex: 1, width: "100%", maxWidth: 520, alignSelf: "center" }}>
 					{failure ? <Failed why={failure} /> : <Main />}
 				</View>
