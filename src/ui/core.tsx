@@ -190,52 +190,65 @@ export function Stepper({ value, onChange, label, step, whole, unit, min = 0, si
 	const text = draft ?? String(value);
 	const base = size === "hero" ? (tall ? 108 : 84) : size === "large" ? 44 : 24;
 	const px = text.length > 4 ? base * 0.62 : text.length > 3 ? base * 0.78 : base;
-	const boxHeight = base * 1.12 + 6;
+	const figure = { fontFamily: font.number, fontSize: px, letterSpacing: -px * 0.02 };
 	return (
 		<View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
 			<StepButton sign="−" label={`Less ${label}`} onPress={() => nudge(-step)} />
 			<View
 				style={{
-					flexGrow: 1,
-					minWidth: size === "row" ? 104 : 0,
+					// In a row the label needs the space, so only the big ones stretch.
+					flexGrow: size === "row" ? 0 : 1,
+					width: size === "row" ? 104 : undefined,
+					height: base * 1.16,
 					flexDirection: "row",
-					alignItems: "flex-end",
+					alignItems: "baseline",
 					justifyContent: "center",
+					gap: space.xs,
 				}}
 			>
-				<TextInput
-					aria-label={label}
-					inputMode={whole ? "numeric" : "decimal"}
-					selectTextOnFocus
-					maxFontSizeMultiplier={1}
-					value={text}
-					onChangeText={(t) => {
-						setDraft(t);
-						const n = parse(t);
-						if (n !== null && n >= min) onChange(whole ? Math.round(n) : n);
-					}}
-					onBlur={() => setDraft(null)}
-					style={{
-						fontFamily: font.number,
-						fontVariant: ["tabular-nums"],
-						fontSize: px,
-						letterSpacing: -px * 0.02,
-						width: Math.max(size === "row" ? 24 : 36, text.length * px * 0.5 + 8),
-						height: boxHeight,
-						includeFontPadding: false,
-						textAlignVertical: "center",
-						textAlign: "center",
-						padding: 0,
-						color: tone.ink,
-					}}
-				/>
+				{/* Android can't line a unit up with an input's baseline. So text shows the number,
+				    and an invisible input on top takes the typing. */}
+				<View>
+					<Text
+						aria-hidden
+						maxFontSizeMultiplier={1}
+						style={[figure, { lineHeight: base * 1.16, minWidth: 24, textAlign: "center", color: tone.ink }]}
+					>
+						{text || " "}
+					</Text>
+					<TextInput
+						aria-label={label}
+						inputMode={whole ? "numeric" : "decimal"}
+						selectTextOnFocus
+						maxFontSizeMultiplier={1}
+						value={text}
+						onChangeText={(t) => {
+							setDraft(t);
+							const n = parse(t);
+							if (n !== null && n >= min) onChange(whole ? Math.round(n) : n);
+						}}
+						onBlur={() => setDraft(null)}
+						cursorColor={tone.ink}
+						selectionColor={`${tone.accent.slice(0, 7)}40`}
+						style={[
+							figure,
+							{
+								position: "absolute",
+								top: 0,
+								bottom: 0,
+								left: -space.s,
+								right: -space.s,
+								padding: 0,
+								textAlign: "center",
+								color: "transparent",
+							},
+						]}
+					/>
+				</View>
 				{unit ? (
-					// Android can't line text up with an input's baseline, so place it from the font's metrics.
-					<View style={{ marginBottom: boxHeight / 2 - px * 0.348 - 7 }}>
-						<T as={size === "row" ? "body" : "heading"} soft>
-							{unit}
-						</T>
-					</View>
+					<T as={size === "row" ? "body" : "heading"} soft>
+						{unit}
+					</T>
 				) : null}
 			</View>
 			<StepButton sign="+" label={`More ${label}`} onPress={() => nudge(step)} />
