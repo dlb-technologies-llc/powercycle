@@ -1,13 +1,11 @@
 import { useState } from "react";
-import { View } from "react-native";
 import { startCycle } from "../engine/actions";
 import { convert, estimateMax, increment, roundTo } from "../engine/maths";
 import { lastCycle, suggestMaxes } from "../engine/query";
 import { LIFTS, type Lift, type Maxes, type Unit } from "../engine/types";
 import { prime } from "../programs/prime";
 import { act, clearUndo, getData } from "../store";
-import { Btn, C, Num, Tx } from "../ui/kit";
-import { Page } from "../ui/Page";
+import { Button, NumberRow, Row, Screen, Section, T } from "../ui/core";
 
 const NAME: Record<Lift, string> = {
 	squat: "Squat",
@@ -71,48 +69,41 @@ export function Setup({ onDone, onBack }: { onDone: () => void; onBack?: () => v
 		}
 	};
 	return (
-		<Page
+		<Screen
 			title={prev ? "New maxes" : "What can you lift?"}
-			onBack={onBack}
-			footer={<Btn go label={ready ? "Start cycle" : "Enter all four lifts"} onPress={start} />}
+			main={{ label: ready ? "Start cycle" : "Enter all four lifts", onPress: start }}
+			others={onBack ? [{ label: "Back", onPress: onBack }] : []}
 		>
-			<Tx>
+			<T>
 				{prev
-					? "Based on last cycle. Change anything that looks wrong."
-					: "Enter a recent hard set for each lift, and we'll work out your max. If you've had time off, go lighter. It adjusts after each cycle."}
-			</Tx>
-			<View style={{ flexDirection: "row", gap: 8 }}>
-				<Btn style={{ flex: 1 }} label="Pounds" on={unit === "lb"} onPress={() => pick("lb")} />
-				<Btn style={{ flex: 1 }} label="Kilos" on={unit === "kg"} onPress={() => pick("kg")} />
-			</View>
+					? "Worked out from last cycle's hardest sets. Change anything that looks wrong."
+					: "Enter a recent hard set for each lift and we'll estimate your max. If you've had time off, go lighter. It adjusts after each cycle."}
+			</T>
+			<Row>
+				<Button label="Pounds" kind={unit === "lb" ? "selected" : "control"} onPress={() => pick("lb")} />
+				<Button label="Kilos" kind={unit === "kg" ? "selected" : "control"} onPress={() => pick("kg")} />
+			</Row>
 			{LIFTS.map((l) => (
-				<View key={l} style={{ gap: 6, borderTopWidth: 1, borderColor: C.line, paddingTop: 14 }}>
-					<View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" }}>
-						<Tx bold size={20} heading>
-							{NAME[l]}
-						</Tx>
-						<Tx bold>{`Max ${max(l)} ${unit}`}</Tx>
-					</View>
-					{why(l) ? <Tx soft>{why(l)}</Tx> : null}
-					<Num
+				<Section key={l} title={`${NAME[l]}, ${max(l)} ${unit} max`} note={why(l) ?? undefined}>
+					<NumberRow
+						title="Weight"
 						label={`${NAME[l]} weight`}
 						unit={unit}
 						value={entry[l].weight}
 						step={increment(unit)}
-						min={0}
 						onChange={(weight) => change(l, { weight })}
 					/>
-					<Num
+					<NumberRow
+						title="Reps"
 						label={`${NAME[l]} reps`}
-						unit={entry[l].reps === 1 ? "rep" : "reps"}
 						whole
 						value={entry[l].reps}
 						step={1}
 						min={1}
 						onChange={(reps) => change(l, { reps })}
 					/>
-				</View>
+				</Section>
 			))}
-		</Page>
+		</Screen>
 	);
 }

@@ -1,13 +1,13 @@
 import { useState } from "react";
-import { Platform, View } from "react-native";
+import { Platform } from "react-native";
 import { pickBackup, shareBackup } from "../backup";
 import { changeSettings, endCycle } from "../engine/actions";
 import { activeCycle } from "../engine/query";
 import { type Data, PLATES, type Settings as S } from "../engine/types";
 import { askToNotify, testRestAlert } from "../rest-alert";
 import { act, clearUndo, useData } from "../store";
-import { Btn, C, Confirm, Num, Tx } from "../ui/kit";
-import { Page } from "../ui/Page";
+import { Button, Confirm, Notice, NumberRow, Screen, Section, WideButton } from "../ui/core";
+import { ChipRow } from "../ui/training";
 
 export function Settings({ onBack, onEnded }: { onBack: () => void; onEnded: () => void }) {
 	const d = useData();
@@ -22,52 +22,49 @@ export function Settings({ onBack, onEnded }: { onBack: () => void; onEnded: () 
 		if (plates.length) set({ plates });
 	};
 	const rest = (label: string, key: "restMain" | "restSecondary" | "restExtra") => (
-		<View>
-			<Tx>{label}</Tx>
-			<Num label={`${label} rest`} unit="seconds" whole value={s[key]} step={15} onChange={(v) => set({ [key]: v })} />
-		</View>
+		<NumberRow
+			title={label}
+			label={`${label} rest`}
+			unit="sec"
+			whole
+			value={s[key]}
+			step={15}
+			onChange={(v) => set({ [key]: v })}
+		/>
 	);
 	return (
-		<Page title="Settings" onBack={onBack}>
-			{message ? (
-				<Tx bold style={{ backgroundColor: C.yellow, padding: 12, borderRadius: 10 }}>
-					{message}
-				</Tx>
-			) : null}
-			<Tx bold size={20} heading>
-				Your plates
-			</Tx>
-			<View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-				{PLATES[s.unit].map((p) => (
-					<Btn
-						key={p}
-						label={String(p)}
-						on={s.plates.includes(p)}
-						onPress={() => togglePlate(p)}
-						style={{ minWidth: 64 }}
-					/>
-				))}
-			</View>
-			<View>
-				<Tx>Bar weight</Tx>
-				<Num
+		<Screen title="Settings" others={[{ label: "Back", onPress: onBack }]}>
+			{message ? <Notice>{message}</Notice> : null}
+			<Section title="Your gym" note="So every weight we give you can be loaded">
+				<ChipRow>
+					{PLATES[s.unit].map((p) => (
+						<Button
+							key={p}
+							hug
+							label={String(p)}
+							kind={s.plates.includes(p) ? "selected" : "control"}
+							onPress={() => togglePlate(p)}
+						/>
+					))}
+				</ChipRow>
+				<NumberRow
+					title="Bar"
 					label="bar weight"
 					unit={s.unit}
 					value={s.bar}
 					step={s.unit === "lb" ? 5 : 2.5}
 					onChange={(bar) => set({ bar })}
 				/>
-			</View>
-			<Tx bold size={20} heading>
-				Rest
-			</Tx>
-			<Tx soft>Applies from your next workout. Light main sets rest for a minute at most.</Tx>
-			{rest("Main lift", "restMain")}
-			{rest("Second lift", "restSecondary")}
-			{rest("Extras", "restExtra")}
-			{Platform.OS === "web" ? null : (
-				<>
-					<Btn
+			</Section>
+			<Section
+				title="Rest"
+				note="Around 3 minutes between heavy sets helps you keep your reps up. Lighter main sets rest a minute at most. Changes start next workout."
+			>
+				{rest("Main lift", "restMain")}
+				{rest("Second lift", "restSecondary")}
+				{rest("Extras", "restExtra")}
+				{Platform.OS === "web" ? null : (
+					<WideButton
 						label="Test the rest alert"
 						onPress={() =>
 							attempt(async () => {
@@ -78,11 +75,11 @@ export function Settings({ onBack, onEnded }: { onBack: () => void; onEnded: () 
 							})
 						}
 					/>
-					<Tx bold size={20} heading>
-						Backup
-					</Tx>
-					<Tx soft>Everything lives on this phone. Save a copy somewhere else now and then.</Tx>
-					<Btn
+				)}
+			</Section>
+			{Platform.OS === "web" ? null : (
+				<Section title="Backup" note="Your training lives only on this phone. Save a copy somewhere else now and then.">
+					<WideButton
 						label="Save a backup"
 						onPress={() =>
 							attempt(async () => {
@@ -104,7 +101,7 @@ export function Settings({ onBack, onEnded }: { onBack: () => void; onEnded: () 
 							}}
 						/>
 					) : (
-						<Btn
+						<WideButton
 							label="Restore a backup"
 							onPress={() =>
 								attempt(async () => {
@@ -114,13 +111,10 @@ export function Settings({ onBack, onEnded }: { onBack: () => void; onEnded: () 
 							}
 						/>
 					)}
-				</>
+				</Section>
 			)}
 			{activeCycle(d) ? (
-				<>
-					<Tx bold size={20} heading>
-						Cycle
-					</Tx>
+				<Section title="Cycle">
 					<Confirm
 						label="End this cycle early"
 						sure="Tap again to end it and set new maxes"
@@ -131,8 +125,8 @@ export function Settings({ onBack, onEnded }: { onBack: () => void; onEnded: () 
 							}
 						}}
 					/>
-				</>
+				</Section>
 			) : null}
-		</Page>
+		</Screen>
 	);
 }
