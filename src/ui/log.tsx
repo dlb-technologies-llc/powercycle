@@ -1,11 +1,12 @@
+import { LinearGradient } from "expo-linear-gradient";
 import { type ReactNode, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { type Exercise, exercisesOf, roundGoal, type SlotState } from "../engine/query";
 import type { Cycle, SetLog } from "../engine/types";
 import { useData } from "../store";
-import { Stack, T } from "./core";
+import { Row, Stack, T } from "./core";
 import { EditSet } from "./EditSet";
-import { color, height, radius, space } from "./theme";
+import { color, heat, height, onHeat, space } from "./theme";
 
 export const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec) % 60).padStart(2, "0")}`;
 export const load = (weight: number, reps: string | number) => `${weight || "BW"} × ${reps}`;
@@ -22,99 +23,37 @@ const Cell = ({ flex, right, children }: { flex: number; right?: boolean; childr
 	<View style={{ flex, minWidth: 0, alignItems: right ? "flex-end" : "flex-start" }}>{children}</View>
 );
 
-/**
- * The training log for one exercise: set, plan, what you did, rest.
- * One row can be open, and whatever is inside it is about that set alone.
- */
-export function SetTable({
-	sets,
-	openId,
-	open,
-	nextId,
-	onPick,
-}: {
-	sets: SetLog[];
-	openId?: string;
-	open?: ReactNode;
-	nextId?: string;
-	onPick: (id: string) => void;
-}) {
-	return (
-		<View>
-			<View style={{ flexDirection: "row", paddingHorizontal: 12, paddingBottom: space.xs }}>
-				<Cell flex={2}>
-					<T as="small" soft>
-						Set
-					</T>
+/** What was planned and what you did, set by set. Tap one to fix it. */
+export const SetTable = ({ sets, onPick }: { sets: SetLog[]; onPick: (id: string) => void }) => (
+	<View>
+		{sets.map((s) => (
+			<Pressable
+				key={s.id}
+				role="button"
+				aria-label={`Set ${s.idx + 1}, ${s.status === "done" ? load(s.weight, s.reps) : s.status === "skipped" ? "skipped" : "to do"}. Edit`}
+				disabled={s.status === "pending"}
+				onPress={() => onPick(s.id)}
+				style={{ flexDirection: "row", alignItems: "center", minHeight: height.row }}
+			>
+				<Cell flex={5}>
+					{s.status === "done" ? (
+						<T as="figure">{load(s.weight, s.reps)}</T>
+					) : (
+						<T soft>{s.status === "skipped" ? "Skipped" : "To do"}</T>
+					)}
 				</Cell>
 				<Cell flex={5}>
+					<T as="small" soft>{`Plan ${planned(s)}`}</T>
+				</Cell>
+				<Cell flex={4} right>
 					<T as="small" soft>
-						Plan
+						{s.restedSec === null ? "" : `Rest ${clock(s.restedSec)}`}
 					</T>
 				</Cell>
-				<Cell flex={5}>
-					<T as="small" soft>
-						Did
-					</T>
-				</Cell>
-				<Cell flex={3} right>
-					<T as="small" soft>
-						Rest
-					</T>
-				</Cell>
-			</View>
-			{sets.map((s) => {
-				const isOpen = s.id === openId;
-				const logged = s.status !== "pending";
-				return (
-					<View
-						key={s.id}
-						style={{
-							borderTopWidth: 1,
-							borderColor: isOpen ? "transparent" : color.line,
-							backgroundColor: isOpen ? color.nowFill : "transparent",
-							borderRadius: isOpen ? radius : 0,
-						}}
-					>
-						<Pressable
-							role={logged ? "button" : undefined}
-							aria-label={
-								logged
-									? `Set ${s.idx + 1}, ${s.status === "done" ? load(s.weight, s.reps) : "skipped"}. Edit`
-									: undefined
-							}
-							disabled={!logged}
-							onPress={() => onPick(s.id)}
-							style={{ flexDirection: "row", alignItems: "center", minHeight: height.row, paddingHorizontal: 12 }}
-						>
-							<Cell flex={2}>
-								<T as="strong" tint={isOpen ? color.now : undefined}>
-									{s.idx + 1}
-								</T>
-							</Cell>
-							<Cell flex={5}>
-								<T soft={logged}>{planned(s)}</T>
-							</Cell>
-							<Cell flex={5}>
-								{s.status === "done" ? (
-									<T as="strong">{load(s.weight, s.reps)}</T>
-								) : (
-									<T soft tint={s.id === nextId || isOpen ? color.now : undefined}>
-										{s.status === "skipped" ? "Skipped" : isOpen ? "Now" : s.id === nextId ? "Next" : ""}
-									</T>
-								)}
-							</Cell>
-							<Cell flex={3} right>
-								<T soft>{s.restedSec === null ? "" : clock(s.restedSec)}</T>
-							</Cell>
-						</Pressable>
-						{isOpen ? <View style={{ paddingHorizontal: 12, paddingBottom: space.m, gap: 12 }}>{open}</View> : null}
-					</View>
-				);
-			})}
-		</View>
-	);
-}
+			</Pressable>
+		))}
+	</View>
+);
 /** Every set of a workout, by exercise. Tap one to fix it. */
 export function SessionLog({ sessionId }: { sessionId: string }) {
 	const d = useData();
@@ -142,7 +81,7 @@ export const LiftTabs = ({
 	current: number;
 	onPick: (ex: number) => void;
 }) => (
-	<View style={{ borderBottomWidth: 1, borderColor: color.line }}>
+	<View>
 		<ScrollView
 			horizontal
 			showsHorizontalScrollIndicator={false}
@@ -162,7 +101,7 @@ export const LiftTabs = ({
 							flexDirection: "row",
 							alignItems: "center",
 							gap: 6,
-							borderBottomWidth: 2,
+							borderBottomWidth: 3,
 							borderColor: on ? color.ink : "transparent",
 						}}
 					>
@@ -177,60 +116,139 @@ export const LiftTabs = ({
 	</View>
 );
 
-/** Rest, pinned above the button. */
+/** One number, as big as the screen allows, with what it means beside it. */
+export const Hero = ({
+	value,
+	unit,
+	label,
+	children,
+}: {
+	value: string;
+	unit: string;
+	label?: string;
+	children?: ReactNode;
+}) => (
+	<View>
+		<View
+			role={label ? "heading" : "timer"}
+			aria-label={label}
+			style={{ flexDirection: "row", alignItems: "baseline", gap: space.s }}
+		>
+			<T
+				as={value.length > 5 ? "title" : value.length > 3 && !value.includes(":") ? "heroLong" : "hero"}
+				lines={1}
+				plain
+			>
+				{value}
+			</T>
+			<T as="heading" soft plain>
+				{unit}
+			</T>
+		</View>
+		{children}
+	</View>
+);
 export const RestTimer = ({ left, total, children }: { left: number; total: number; children: ReactNode }) => (
 	<View style={{ gap: space.s }}>
-		<View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-			<View style={{ flexDirection: "row", alignItems: "baseline", gap: space.s }}>
-				<View role="timer">
-					<T as="load">{clock(Math.ceil(left))}</T>
-				</View>
-				<T soft>rest left</T>
+		<Hero value={clock(Math.ceil(left))} unit="rest" />
+		<Row gap="m">
+			<View style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: color.raised }}>
+				<View
+					style={{
+						height: 6,
+						borderRadius: 3,
+						backgroundColor: color.ink,
+						width: `${Math.min(100, (left / total) * 100)}%`,
+					}}
+				/>
 			</View>
 			{children}
-		</View>
-		<View style={{ height: 4, borderRadius: 2, backgroundColor: color.line }}>
-			<View
-				style={{
-					height: 4,
-					borderRadius: 2,
-					backgroundColor: color.now,
-					width: `${Math.min(100, (left / total) * 100)}%`,
-				}}
-			/>
-		</View>
+		</Row>
 	</View>
 );
 
-/** The main lift as an intensity curve: each set as a share of your max. */
-export const LoadProfile = ({
-	sets,
-}: {
-	sets: { id: string; pct: number; weight: number; reps: number; amrap: boolean }[];
-}) => (
+export interface Bar {
+	id: string;
+	/** Share of max. Second lifts and accessories have none, so they get no heat. */
+	pct?: number;
+	weight: number;
+	reps: string | number;
+	/** Rest taken, once there is some. */
+	rest?: string;
+	state?: "done" | "skipped" | "now" | "todo";
+	label: string;
+	onPress?: () => void;
+}
+const FLOOR = 0.35;
+const RAMP = Array.from({ length: 12 }, (_, i) => heat(1 - (i / 11) * (1 - FLOOR))) as [string, string, ...string[]];
+/** The session as heat: a bar's height and color both show how close the set is to your max. */
+export const HeatBars = ({ bars, tall }: { bars: Bar[]; tall: number }) => (
 	<View style={{ flexDirection: "row", alignItems: "flex-end", gap: 6 }}>
-		{sets.map((s) => (
+		{bars.map((b) => {
+			const h = b.pct === undefined ? tall * 0.5 : Math.max(10, ((b.pct - FLOOR) / (1 - FLOOR)) * tall);
+			const quiet = b.state === "todo" || b.state === "skipped";
+			return (
+				<Pressable
+					key={b.id}
+					role={b.onPress ? "button" : "img"}
+					aria-label={b.label}
+					disabled={!b.onPress}
+					onPress={b.onPress}
+					style={{ flex: 1, minWidth: 0 }}
+				>
+					<View
+						style={{
+							height: h,
+							borderRadius: 10,
+							overflow: "hidden",
+							justifyContent: "flex-end",
+							opacity: quiet ? 0.38 : 1,
+							backgroundColor: color.track,
+						}}
+					>
+						{/* Every bar is a window onto the same scale, so equal heights always match in color. */}
+						{b.pct === undefined || b.state === "skipped" ? null : (
+							<LinearGradient colors={RAMP} style={{ height: tall }} />
+						)}
+					</View>
+					<View
+						style={{
+							height: 4,
+							marginVertical: 6,
+							borderRadius: 2,
+							backgroundColor: b.state === "now" ? color.ink : "transparent",
+						}}
+					/>
+					<T as="figure" center lines={1} tint={quiet ? color.soft : color.ink}>
+						{b.weight || "BW"}
+					</T>
+					<T as="small" center soft lines={1}>
+						{b.state === "skipped" ? "Skip" : `× ${b.reps}`}
+					</T>
+					{bars.every((x) => !x.rest) ? null : (
+						<T as="small" center soft lines={1}>
+							{b.rest || "\u00a0"}
+						</T>
+					)}
+				</Pressable>
+			);
+		})}
+	</View>
+);
+
+/** A workout's main sets at a glance, for lists. Sets that weren't done leave a gap. */
+export const HeatStrip = ({ pcts }: { pcts: (number | null)[] }) => (
+	<View aria-hidden style={{ flexDirection: "row", alignItems: "flex-end", gap: 3, height: 40 }}>
+		{pcts.map((p, i) => (
 			<View
-				key={s.id}
-				role="img"
-				aria-label={`${s.weight} for ${s.reps}${s.amrap ? " or more" : ""}, ${Math.round(s.pct * 100)}% of max`}
-				style={{ flex: 1, minWidth: 0 }}
-			>
-				<T as="small" center soft>{`${Math.round(s.pct * 100)}%`}</T>
-				{/* Scaled from 30% so the difference between sets is easy to see. */}
-				<View
-					style={{
-						height: Math.max(6, (s.pct - 0.3) * 110),
-						marginVertical: space.xs,
-						borderRadius: 3,
-						backgroundColor: s.amrap ? color.ink : color.track,
-					}}
-				/>
-				<T as="strong" center lines={1}>
-					{s.weight}
-				</T>
-				<T as="small" center soft>{`× ${s.reps}${s.amrap ? "+" : ""}`}</T>
-			</View>
+				key={i}
+				style={{
+					width: 9,
+					borderRadius: 3,
+					height: p === null ? 3 : Math.max(5, ((p - FLOOR) / (1 - FLOOR)) * 40),
+					backgroundColor: p === null ? color.raised : heat(p),
+				}}
+			/>
 		))}
 	</View>
 );
@@ -247,7 +265,7 @@ export const CycleTable = ({
 	onPick,
 }: {
 	cycle: Cycle;
-	top: (round: number, day: number) => number;
+	top: (round: number, day: number) => { weight: number; pct: number };
 	state: (round: number, day: number) => SlotState;
 	at: Spot | null;
 	disabled: boolean;
@@ -274,6 +292,7 @@ export const CycleTable = ({
 				</View>
 				{cycle.program.days.map((x, day) => {
 					const s = state(round, day);
+					const { weight, pct } = top(round, day);
 					const here = at?.round === round && at.day === day;
 					return (
 						<Pressable
@@ -286,16 +305,16 @@ export const CycleTable = ({
 								flex: 1,
 								minWidth: 0,
 								height: height.control,
-								borderRadius: 8,
+								borderRadius: 10,
 								alignItems: "center",
 								justifyContent: "center",
-								borderWidth: 2,
-								borderColor: here ? color.now : "transparent",
-								backgroundColor: s === "done" ? color.ink : color.fill,
+								borderWidth: here ? 3 : 2,
+								borderColor: here ? color.ink : s === "passed" ? color.fill : heat(pct),
+								backgroundColor: s === "done" ? heat(pct) : "transparent",
 							}}
 						>
-							<T as="strong" tint={s === "done" ? color.page : s === "passed" ? color.track : color.ink}>
-								{s === "passed" ? "–" : top(round, day)}
+							<T as="figure" lines={1} tint={s === "done" ? onHeat(pct) : s === "passed" ? color.soft : color.ink}>
+								{s === "passed" ? "–" : weight}
 							</T>
 						</Pressable>
 					);
