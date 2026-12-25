@@ -1,13 +1,26 @@
 {
 	"$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
 	"files": {
-		"includes": ["**", "!node_modules", "!dist", "!.build", "!docs", "!.expo", "!test-results"]
+		"includes": [
+			"**",
+			"!node_modules",
+			"!dist",
+			"!.build",
+			"!docs",
+			"!.expo",
+			"!test-results",
+			"!src/uniwind-types.d.ts"
+		]
 	},
 	"formatter": {
 		"indentStyle": "tab",
 		"lineWidth": 120
 	},
-	"css": { "parser": { "tailwindDirectives": true } },
+	"css": {
+		"parser": {
+			"tailwindDirectives": true
+		}
+	},
 	"overrides": [
 		{
 			"includes": ["src/engine/**", "src/programs/**", "src/storage/sql.ts"],
