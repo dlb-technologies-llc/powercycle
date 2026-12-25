@@ -9,13 +9,15 @@ const done = async (page: Page) => {
 const weight = (page: Page) => page.getByLabel("weight", { exact: true });
 const reps = (page: Page) => page.getByLabel("reps", { exact: true });
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page }, info) => {
 	page.on("pageerror", (e) => {
 		throw e;
 	});
 	await page.goto("/");
 	await page.getByLabel("Squat weight", { exact: true }).fill("315");
+	await page.screenshot({ path: info.outputPath("setup.png") });
 	await tap(page, "Start cycle");
+	await page.screenshot({ path: info.outputPath("start.png") });
 	await tap(page, "Start");
 });
 
