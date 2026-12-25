@@ -1,26 +1,17 @@
 import { useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as a from "../engine/actions";
-import { exercisesOf, nextWorkout, workoutState } from "../engine/query";
+import { nextWorkout, setsOf, workoutState } from "../engine/query";
 import type { Cycle } from "../engine/types";
 import { askToNotify } from "../rest-alert";
 import { act, clearUndo, useData } from "../store";
-import { Bar, Big, Btn, C, Tx } from "../ui/kit";
+import { type Action, Fill, Row, Screen, Section, T, ToneProvider } from "../ui/core";
+import { lifts, liftTone, neutral } from "../ui/theme";
+import { CyclePlates, LiftHero, LoadProfile, midSentence } from "../ui/training";
 
-const SHORT = { squat: "Squat", bench: "Bench", deadlift: "Deadlift", press: "Press" };
+type Go = (to: "workout" | "history" | "settings" | "setup") => void;
 
-export function Home({
-	cycle,
-	open,
-	go,
-}: {
-	cycle: Cycle;
-	open: boolean;
-	go: (to: "workout" | "history" | "settings" | "setup") => void;
-}) {
+export function Home({ cycle, open, go }: { cycle: Cycle; open: boolean; go: Go }) {
 	const d = useData();
-	const inset = useSafeAreaInsets();
 	const next = nextWorkout(d, cycle);
 	const [picked, setPicked] = useState<{ round: number; day: number } | null>(null);
 	const live = open ? Object.values(d.sessions).find((s) => s.endedAt === null) : undefined;
@@ -28,12 +19,11 @@ export function Home({
 	const day = at && cycle.program.days[at.day];
 	const round = at && cycle.program.rounds[at.round];
 
-	const plan = at && !live ? a.planSession(d, cycle, at.round, at.day, 0).sets : [];
-	const sets = live ? exercisesOf(d, live.id).flatMap((e) => e.sets) : plan;
-	const top = sets
-		.filter((s) => s.kind === "main")
-		.reduce<(typeof sets)[number] | null>((m, s) => (!m || s.planWeight >= m.planWeight ? s : m), null);
-	const second = sets.find((s) => s.kind === "secondary");
+	const sets = live ? setsOf(d, live.id) : at ? a.planSession(d, cycle, at.round, at.day, 0).sets : [];
+	const main = sets.filter((s) => s.kind === "main");
+	const second = sets.filter((s) => s.kind === "secondary");
+	const top = Math.max(0, ...main.map((s) => s.planWeight));
+
 	const start = () => {
 		if (!at) return;
 		if (!live) {
@@ -45,96 +35,71 @@ export function Home({
 		go("workout");
 	};
 	const isNext = next && at && next.round === at.round && next.day === at.day;
+	const others: Action[] = [
+		{ label: "History", onPress: () => go("history") },
+		{ label: "Settings", onPress: () => go("settings") },
+	];
+	if (at && !live && isNext)
+		others.push({
+			label: "Skip",
+			hint: "Skip this workout",
+			onPress: () => act((x, now) => a.passWorkout(x, at.round, at.day, now)),
+		});
+	if (at && !live && !isNext && next)
+		others.push({ label: "Go to next", hint: "Back to what's next", onPress: () => setPicked(null) });
 
 	return (
-		<View style={{ flex: 1, backgroundColor: C.paper, paddingTop: inset.top }}>
-			<ScrollView contentContainerStyle={{ gap: 22, paddingVertical: 20 }}>
-				{at && day && round && top ? (
-					<View style={{ gap: 12 }}>
-						<View style={{ paddingHorizontal: 16 }}>
-							<Big size={day.name.length > 10 ? 40 : 54}>{day.name}</Big>
-							<Tx
-								bold
-								size={20}
-							>{`Up to ${top.planWeight} ${top.unit} for ${top.planReps}${top.amrap ? " or more" : ""}`}</Tx>
-						</View>
-						<Bar weight={top.planWeight} settings={{ ...d.settings, unit: cycle.unit }} />
-						<Tx style={{ paddingHorizontal: 16 }}>
-							{second ? `Then ${second.exercise.toLowerCase()}, ${second.weight} ${second.unit}` : ""}
-						</Tx>
-					</View>
-				) : (
-					<View style={{ paddingHorizontal: 16, gap: 6 }}>
-						<Big size={48}>Cycle done</Big>
-						<Tx>All four rounds are behind you. Check your new maxes and go again.</Tx>
-					</View>
-				)}
-				<View style={{ paddingHorizontal: 16, gap: 8 }}>
-					{at ? (
-						<Btn go label={live ? "Continue" : "Start"} onPress={start} />
-					) : (
-						<Btn go label="Set new maxes" onPress={() => go("setup")} />
-					)}
-					{at && !live && isNext ? (
-						<Btn
-							plain
-							label="Skip this workout"
-							onPress={() => act((x, now) => a.passWorkout(x, at.round, at.day, now))}
+		<ToneProvider tone={day ? liftTone(day.lift) : neutral}>
+			<Screen
+				title={day ? undefined : "Cycle done"}
+				main={
+					at
+						? { label: live ? "Continue" : "Start", onPress: start }
+						: { label: "Set new maxes", onPress: () => go("setup") }
+				}
+				others={others}
+			>
+				{at && day && round ? (
+					<>
+						<LiftHero
+							name={day.name}
+							detail={`${round.name}, round ${at.round + 1} of ${cycle.program.rounds.length}`}
+							weight={top}
+							unit={cycle.unit}
+							color={lifts[day.lift].bright}
 						/>
-					) : null}
-					{at && !live && !isNext && next ? (
-						<Btn plain label="Back to what's next" onPress={() => setPicked(null)} />
-					) : null}
-				</View>
-
-				<View style={{ paddingHorizontal: 16, gap: 6 }}>
-					{cycle.program.rounds.map((r, ri) => (
-						<View key={r.name} style={{ flexDirection: "row", gap: 6, alignItems: "center" }}>
-							<Tx size={14} style={{ width: 58 }}>
-								{r.name}
-							</Tx>
-							{cycle.program.days.map((x, di) => {
-								const state = workoutState(d, cycle, ri, di);
-								const here = at?.round === ri && at.day === di;
-								return (
-									<Pressable
-										key={x.lift}
-										role="button"
-										aria-label={`${r.name}, ${x.name}, ${state === "done" ? "done" : state === "passed" ? "skipped" : "to do"}`}
-										disabled={!!live}
-										onPress={() => setPicked({ round: ri, day: di })}
-										style={{
-											flex: 1,
-											minWidth: 0,
-											height: 46,
-											borderRadius: 8,
-											alignItems: "center",
-											justifyContent: "center",
-											backgroundColor: state === "done" ? C.ink : state === "passed" ? C.paper : C.key,
-											borderWidth: here ? 3 : state === "passed" ? 1.5 : 0,
-											borderColor: here ? C.blue : "#8b877b",
-											borderStyle: state === "passed" && !here ? "dashed" : "solid",
-										}}
-									>
-										<Tx
-											size={13}
-											bold={here}
-											lines={1}
-											style={{ color: state === "done" ? C.paper : state === "passed" ? C.soft : C.ink }}
-										>
-											{SHORT[x.lift]}
-										</Tx>
-									</Pressable>
-								);
-							})}
-						</View>
-					))}
-				</View>
-				<View style={{ flexDirection: "row", gap: 8, paddingHorizontal: 16 }}>
-					<Btn label="History" onPress={() => go("history")} style={{ flex: 1 }} />
-					<Btn label="Settings" onPress={() => go("settings")} style={{ flex: 1 }} />
-				</View>
-			</ScrollView>
-		</View>
+						<LoadProfile
+							sets={main.map((s) => ({
+								id: String(s.idx),
+								pct: round.sets[s.idx]?.pct ?? 0,
+								weight: s.planWeight,
+								reps: s.planReps,
+								amrap: s.amrap,
+								status: s.status,
+							}))}
+						/>
+						{second[0] ? (
+							<Row>
+								<Fill>
+									<T as="strong">{`Then ${midSentence(second[0].exercise)}`}</T>
+								</Fill>
+								<T>{`${second.length} × ${second[0].planReps} to ${second[0].planRepsMax} at ${second[0].weight} ${second[0].unit}`}</T>
+							</Row>
+						) : null}
+					</>
+				) : (
+					<T>All four rounds are behind you. Check your new maxes and go again.</T>
+				)}
+				<Section title="Your cycle">
+					<CyclePlates
+						cycle={cycle}
+						state={(r, x) => workoutState(d, cycle, r, x)}
+						at={at}
+						disabled={!!live}
+						onPick={setPicked}
+					/>
+				</Section>
+			</Screen>
+		</ToneProvider>
 	);
 }
