@@ -68,6 +68,3 @@ export function syncRestAlert(d: Data) {
 			);
 	});
 }
-
-export const testRestAlert = () =>
-	enqueue(() => schedule(Date.now() + 15_000, "Rest over", "The alert works with your phone locked."));

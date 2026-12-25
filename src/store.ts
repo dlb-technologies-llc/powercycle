@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { closeStale, revert } from "./engine/actions";
-import type { Data } from "./engine/types";
+import { type Data, defaultSettings } from "./engine/types";
 import { syncRestAlert } from "./rest-alert";
 import { openData, saveData } from "./storage/driver";
 
@@ -19,7 +19,8 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function open() {
 	data = openData();
-	commit(closeStale(data, Date.now()));
+	// Rest and bar defaults come from the app, not from saved settings.
+	commit(closeStale({ ...data, settings: defaultSettings(data.settings.unit) }, Date.now()));
 }
 
 /** Saves first, then shows it. If saving fails, the screen stays put and says so. */
