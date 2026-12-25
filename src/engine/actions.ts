@@ -1,0 +1,322 @@
+import { percentOf } from "./maths";
+import { activeCycle, currentSet, preferredExercise, prefill, setsOf } from "./query";
+import type { Cycle, Data, Maxes, Program, Session, SetLog, Settings, Slot, Unit } from "./types";
+import { defaultSettings } from "./types";
+
+// Every action takes the data and returns new data. Unchanged records keep their identity,
+// which is how storage knows what to write and how undo works.
+
+export const newId = () =>
+	`${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}${Math.random().toString(36).slice(2, 12)}`;
+
+const EXTRA_SETS = 3;
+
+const putSets = (d: Data, sets: SetLog[]): Data =>
+	sets.length ? { ...d, sets: { ...d.sets, ...Object.fromEntries(sets.map((s) => [s.id, s])) } } : d;
+const putSession = (d: Data, s: Session): Data => ({ ...d, sessions: { ...d.sessions, [s.id]: s } });
+
+export function startCycle(d: Data, program: Program, unit: Unit, maxes: Maxes, now: number): Data {
+	const ended = activeCycle(d) ? endCycle(d, now) : d;
+	const cycle: Cycle = { id: newId(), program, unit, maxes, startedAt: now, endedAt: null, updatedAt: now };
+	const settings =
+		d.settings.unit === unit
+			? d.settings
+			: {
+					...defaultSettings(unit),
+					restMain: d.settings.restMain,
+					restSecondary: d.settings.restSecondary,
+					restExtra: d.settings.restExtra,
+				};
+	return { ...ended, settings, cycles: { ...ended.cycles, [cycle.id]: cycle } };
+}
+
+export function endCycle(d: Data, now: number): Data {
+	let next = d;
+	for (const s of Object.values(d.sessions)) if (s.endedAt === null) next = finishSession(next, s.id, now);
+	const c = activeCycle(next);
+	return c ? { ...next, cycles: { ...next.cycles, [c.id]: { ...c, endedAt: now, updatedAt: now } } } : next;
+}
+
+const slotSets = (
+	d: Data,
+	cycle: Cycle,
+	session: Session,
+	slot: Slot,
+	kind: "secondary" | "extra",
+	ex: number,
+	count: number,
+	restSec: number,
+	now: number,
+	exercise = preferredExercise(d, slot),
+): SetLog[] => {
+	const day = cycle.program.days[session.day];
+	if (!day) return [];
+	const fill = prefill(d, cycle, day.lift, slot, exercise);
+	return Array.from({ length: count }, (_, idx) => ({
+		id: newId(),
+		sessionId: session.id,
+		ex,
+		idx,
+		kind,
+		slot: slot.key,
+		exercise,
+		unit: cycle.unit,
+		planWeight: fill.weight,
+		planReps: slot.reps[0],
+		planRepsMax: slot.reps[1],
+		amrap: false,
+		weight: fill.weight,
+		reps: fill.reps,
+		restSec,
+		status: "pending",
+		doneAt: null,
+		updatedAt: now,
+	}));
+};
+
+/** Builds a workout: main lift, then secondary. Extras are only added when asked for. */
+export function planSession(d: Data, cycle: Cycle, round: number, day: number, now: number) {
+	const session: Session = {
+		id: newId(),
+		cycleId: cycle.id,
+		round,
+		day,
+		focus: 0,
+		passed: false,
+		startedAt: now,
+		endedAt: null,
+		updatedAt: now,
+	};
+	const plan = cycle.program.days[day];
+	const sets = cycle.program.rounds[round]?.sets;
+	if (!plan || !sets) return { session, sets: [] };
+	const main: SetLog[] = sets.map((s, idx) => {
+		// You can't lift less than the bar.
+		const bar = d.settings.unit === cycle.unit ? d.settings.bar : 0;
+		const weight = Math.max(bar, percentOf(cycle.maxes[plan.lift], s.pct, cycle.unit));
+		return {
+			id: newId(),
+			sessionId: session.id,
+			ex: 0,
+			idx,
+			kind: "main",
+			slot: plan.lift,
+			exercise: plan.name,
+			unit: cycle.unit,
+			planWeight: weight,
+			planReps: s.reps,
+			planRepsMax: s.reps,
+			amrap: s.amrap,
+			weight,
+			reps: s.reps,
+			// Light sets don't need a full rest.
+			restSec: s.pct < 0.7 ? Math.min(60, d.settings.restMain) : d.settings.restMain,
+			status: "pending",
+			doneAt: null,
+			updatedAt: now,
+		};
+	});
+	const secondary = slotSets(
+		d,
+		cycle,
+		session,
+		plan.secondary,
+		"secondary",
+		1,
+		plan.secondary.sets,
+		d.settings.restSecondary,
+		now,
+	);
+	return { session, sets: [...main, ...secondary] };
+}
+
+export function startSession(d: Data, round: number, day: number, now: number): Data {
+	const cycle = activeCycle(d);
+	if (!cycle || Object.values(d.sessions).some((s) => s.endedAt === null)) return d;
+	const { session, sets } = planSession(d, cycle, round, day, now);
+	return putSets(putSession({ ...d, rest: null }, session), sets);
+}
+
+export function passWorkout(d: Data, round: number, day: number, now: number): Data {
+	const cycle = activeCycle(d);
+	if (!cycle) return d;
+	return putSession(d, {
+		id: newId(),
+		cycleId: cycle.id,
+		round,
+		day,
+		focus: 0,
+		passed: true,
+		startedAt: now,
+		endedAt: now,
+		updatedAt: now,
+	});
+}
+
+/** Keep the screen on whatever comes next. */
+const refocus = (d: Data, sessionId: string, now: number): Data => {
+	const session = d.sessions[sessionId];
+	if (!session) return d;
+	const next = currentSet(d, session);
+	return next && next.ex !== session.focus ? putSession(d, { ...session, focus: next.ex, updatedAt: now }) : d;
+};
+const pendingAfter = (d: Data, s: SetLog) =>
+	setsOf(d, s.sessionId).filter((x) => x.ex === s.ex && x.status === "pending" && x.id !== s.id);
+
+export function completeSet(d: Data, setId: string, now: number): Data {
+	const s = d.sets[setId];
+	if (s?.status !== "pending") return d;
+	const done: SetLog = { ...s, status: "done", doneAt: now, updatedAt: now };
+	// The program sets main lift weights; for everything else, what you just did fills the next set.
+	const carry =
+		s.kind === "main" ? [] : pendingAfter(d, s).map((x) => ({ ...x, weight: s.weight, reps: s.reps, updatedAt: now }));
+	const next = refocus(putSets(d, [done, ...carry]), s.sessionId, now);
+	const session = next.sessions[s.sessionId];
+	const more = session && currentSet(next, session);
+	return { ...next, rest: more ? { endsAt: now + s.restSec * 1000, total: s.restSec, setId } : null };
+}
+
+export function editSet(d: Data, setId: string, change: { weight?: number; reps?: number }, now: number): Data {
+	const s = d.sets[setId];
+	if (!s) return d;
+	const edited: SetLog = { ...s, ...change, updatedAt: now };
+	const carry =
+		s.kind === "main" || change.weight === undefined
+			? []
+			: pendingAfter(d, s).map((x) => ({ ...x, weight: edited.weight, updatedAt: now }));
+	return putSets(d, [edited, ...carry]);
+}
+
+/** Correct the record after the fact, e.g. a set marked done by mistake. */
+export function setStatus(d: Data, setId: string, status: "done" | "skipped", now: number): Data {
+	const s = d.sets[setId];
+	if (!s) return d;
+	const doneAt = status === "done" ? (s.doneAt ?? d.sessions[s.sessionId]?.endedAt ?? now) : null;
+	return refocus(putSets(d, [{ ...s, status, doneAt, updatedAt: now }]), s.sessionId, now);
+}
+
+const skip = (d: Data, sets: SetLog[], now: number) =>
+	putSets(
+		d,
+		sets.filter((s) => s.status === "pending").map((s) => ({ ...s, status: "skipped" as const, updatedAt: now })),
+	);
+
+export function skipSet(d: Data, setId: string, now: number): Data {
+	const s = d.sets[setId];
+	return s ? refocus(skip(d, [s], now), s.sessionId, now) : d;
+}
+export function skipExercise(d: Data, sessionId: string, ex: number, now: number): Data {
+	return refocus(
+		skip(
+			d,
+			setsOf(d, sessionId).filter((s) => s.ex === ex),
+			now,
+		),
+		sessionId,
+		now,
+	);
+}
+export function skipRemaining(d: Data, sessionId: string, now: number): Data {
+	return { ...skip(d, setsOf(d, sessionId), now), rest: null };
+}
+export function focusExercise(d: Data, sessionId: string, ex: number, now: number): Data {
+	const s = d.sessions[sessionId];
+	return s ? putSession(d, { ...s, focus: ex, updatedAt: now }) : d;
+}
+
+export function addExtra(d: Data, sessionId: string, slotKey: string, now: number): Data {
+	const session = d.sessions[sessionId];
+	const cycle = session && d.cycles[session.cycleId];
+	const slot = cycle?.program.days[session?.day ?? -1]?.extras.find((x) => x.key === slotKey);
+	if (!session || !cycle || !slot) return d;
+	const ex = Math.max(-1, ...setsOf(d, sessionId).map((s) => s.ex)) + 1;
+	const sets = slotSets(
+		d,
+		cycle,
+		session,
+		slot,
+		"extra",
+		ex,
+		Math.min(slot.sets, EXTRA_SETS),
+		d.settings.restExtra,
+		now,
+	);
+	return focusExercise(putSets(d, sets), sessionId, ex, now);
+}
+
+/** Swap an exercise. Sets already done stay recorded under the old one. */
+export function swapExercise(d: Data, sessionId: string, ex: number, exercise: string, now: number): Data {
+	const session = d.sessions[sessionId];
+	const cycle = session && d.cycles[session.cycleId];
+	const day = cycle?.program.days[session?.day ?? -1];
+	const sets = setsOf(d, sessionId).filter((s) => s.ex === ex && s.status === "pending");
+	const slot = day && [day.secondary, ...day.extras].find((x) => x.key === sets[0]?.slot);
+	if (!cycle || !slot || !day) return d;
+	const fill = prefill(d, cycle, day.lift, slot, exercise);
+	return putSets(
+		d,
+		sets.map((s) => ({
+			...s,
+			exercise,
+			planWeight: fill.weight,
+			weight: fill.weight,
+			reps: fill.reps,
+			updatedAt: now,
+		})),
+	);
+}
+
+export function deleteSession(d: Data, sessionId: string): Data {
+	const { [sessionId]: _, ...sessions } = d.sessions;
+	const sets = Object.fromEntries(Object.entries(d.sets).filter(([, s]) => s.sessionId !== sessionId));
+	return { ...d, sessions, sets };
+}
+
+/** Ends a workout. Whatever's left is recorded as skipped; a workout with nothing done isn't kept. */
+export function finishSession(d: Data, sessionId: string, now: number): Data {
+	const session = d.sessions[sessionId];
+	if (!session) return d;
+	if (!setsOf(d, sessionId).some((s) => s.status === "done")) return { ...deleteSession(d, sessionId), rest: null };
+	return putSession(skipRemaining(d, sessionId, now), { ...session, endedAt: now, updatedAt: now });
+}
+
+const HOUR = 3_600_000;
+/** Closes a workout you walked away from, dated when you last did something. */
+export function closeStale(d: Data, now: number): Data {
+	let next = d;
+	for (const session of Object.values(d.sessions)) {
+		if (session.endedAt !== null) continue;
+		const sets = setsOf(d, session.id);
+		const last = Math.max(session.startedAt, ...sets.map((s) => s.doneAt ?? 0));
+		const limit = sets.some((s) => s.status === "pending") ? 12 * HOUR : 2 * HOUR;
+		if (now - last > limit) next = finishSession(next, session.id, last);
+	}
+	return next;
+}
+
+export const extendRest = (d: Data, seconds: number, now: number): Data => {
+	if (!d.rest) return d;
+	const endsAt = Math.max(now, d.rest.endsAt) + seconds * 1000;
+	return { ...d, rest: { ...d.rest, endsAt, total: Math.max(d.rest.total, (endsAt - now) / 1000) } };
+};
+export const changeSettings = (d: Data, s: Partial<Settings>): Data => ({ ...d, settings: { ...d.settings, ...s } });
+
+/** Reverses one action (before → after) while keeping anything else you've changed since. */
+export function revert(d: Data, before: Data, after: Data): Data {
+	const back = <T>(now: Record<string, T>, was: Record<string, T>, then: Record<string, T>) => {
+		const out = { ...now };
+		for (const id of new Set([...Object.keys(was), ...Object.keys(then)])) {
+			const old = was[id];
+			if (old === then[id]) continue;
+			if (old === undefined) delete out[id];
+			else out[id] = old;
+		}
+		return out;
+	};
+	return {
+		...d,
+		rest: before.rest,
+		sessions: back(d.sessions, before.sessions, after.sessions),
+		sets: back(d.sets, before.sets, after.sets),
+	};
+}
