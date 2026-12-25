@@ -1,0 +1,62 @@
+import { Database } from "bun:sqlite";
+import { expect, test } from "bun:test";
+import * as a from "../src/engine/actions";
+import { activeSession, currentSet } from "../src/engine/query";
+import { emptyData } from "../src/engine/types";
+import { prime } from "../src/programs/prime";
+import { type Db, load, migrate, save } from "../src/storage/sql";
+
+const open = (): Db => {
+	const s = new Database(":memory:");
+	return {
+		exec: (q) => void s.run(q),
+		run: (q, p) => void s.query(q).run(...p),
+		all: (q) => s.query(q).all() as Record<string, unknown>[],
+		tx: (w) => s.transaction(w)(),
+	};
+};
+const T = 1_800_000_000_000;
+
+test("everything survives a restart, including changes, deletes and undo", () => {
+	const db = open();
+	migrate(db);
+	migrate(db); // safe to repeat
+	expect(load(db)).toEqual(emptyData());
+	let d = emptyData();
+	const step = (next: typeof d) => {
+		save(db, d, next);
+		d = next;
+		expect(load(db)).toEqual(d);
+	};
+	step(a.startCycle(d, prime, "kg", { squat: 142.5, bench: 100, deadlift: 180, press: 60 }, T));
+	step(a.startSession(d, 0, 0, T));
+	const session = activeSession(d) ?? expect.unreachable();
+	const set = currentSet(d, session) ?? expect.unreachable();
+	const before = d;
+	step(a.completeSet(a.editSet(d, set.id, { weight: 62.5, reps: 9 }, T), set.id, T));
+	step(before);
+	step(a.deleteSession(d, session.id));
+});
+
+test("a failed write changes nothing", () => {
+	const db = open();
+	migrate(db);
+	const d = a.startCycle(emptyData(), prime, "lb", { squat: 1, bench: 1, deadlift: 1, press: 1 }, T);
+	let calls = 0;
+	const flaky: Db = {
+		...db,
+		run: (q, p) => {
+			if (++calls === 2) throw new Error("disk full");
+			db.run(q, p);
+		},
+	};
+	const changed = a.changeSettings(d, { bar: 35 });
+	expect(() => save(flaky, emptyData(), changed)).toThrow("disk full");
+	expect(load(db)).toEqual(emptyData());
+});
+
+test("refuses data from a newer version", () => {
+	const db = open();
+	db.exec("PRAGMA user_version = 99");
+	expect(() => migrate(db)).toThrow("newer version");
+});
