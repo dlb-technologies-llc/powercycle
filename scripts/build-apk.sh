@@ -25,4 +25,5 @@ in_docker -w /work/app/android "$IMAGE" sh -c "
 		-Pandroid.injected.signing.key.alias=powercycle -Pandroid.injected.signing.key.password=\$PW"
 VERSION=$(bun -p 'require("./app.json").expo.version')
 cp "$WORK/app/android/app/build/outputs/apk/release/app-release.apk" "powercycle-$VERSION.apk"
+./scripts/native-fingerprint.sh > native-fingerprint.txt
 echo "Built powercycle-$VERSION.apk"
