@@ -1,6 +1,5 @@
-import { HankenGrotesk_500Medium } from "@expo-google-fonts/hanken-grotesk/500Medium";
-import { HankenGrotesk_700Bold } from "@expo-google-fonts/hanken-grotesk/700Bold";
-import { SairaSemiCondensed_600SemiBold } from "@expo-google-fonts/saira-semi-condensed/600SemiBold";
+import { InterTight_500Medium } from "@expo-google-fonts/inter-tight/500Medium";
+import { InterTight_600SemiBold } from "@expo-google-fonts/inter-tight/600SemiBold";
 import { useFonts } from "expo-font";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect, useState } from "react";
@@ -16,7 +15,7 @@ import { Setup } from "./src/screens/Setup";
 import { Workout } from "./src/screens/Workout";
 import { act, dismissError, getData, open, useData, useError } from "./src/store";
 import { ErrorBanner, Screen as Page, T } from "./src/ui/core";
-import { neutral } from "./src/ui/theme";
+import { color } from "./src/ui/theme";
 
 SplashScreen.preventAutoHideAsync();
 let failure: string | null = null;
@@ -30,11 +29,7 @@ setUpRestAlert().catch((e) => console.warn("Rest alert setup:", e));
 type Screen = "home" | "workout" | "history" | "settings" | "setup";
 
 export default function App() {
-	const [ready, fontError] = useFonts({
-		HankenGrotesk_500Medium,
-		HankenGrotesk_700Bold,
-		SairaSemiCondensed_600SemiBold,
-	});
+	const [ready, fontError] = useFonts({ InterTight_500Medium, InterTight_600SemiBold });
 	const show = ready || !!fontError;
 	useEffect(() => {
 		if (show) SplashScreen.hideAsync();
@@ -42,7 +37,7 @@ export default function App() {
 	if (!show) return null;
 	return (
 		<SafeAreaProvider>
-			<View style={{ flex: 1, backgroundColor: neutral.control }}>
+			<View style={{ flex: 1, backgroundColor: color.fill }}>
 				<View style={{ flex: 1, width: "100%", maxWidth: 520, alignSelf: "center" }}>
 					{failure ? <Failed why={failure} /> : <Main />}
 				</View>
