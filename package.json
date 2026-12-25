@@ -1,0 +1,47 @@
+{
+	"name": "powercycle-app",
+	"version": "0.1.0",
+	"main": "index.ts",
+	"dependencies": {
+		"@expo-google-fonts/archivo": "^0.4.2",
+		"@expo-google-fonts/archivo-black": "^0.4.1",
+		"expo": "~58.1.5",
+		"expo-document-picker": "~58.0.5",
+		"expo-file-system": "~58.0.18",
+		"expo-font": "~58.0.12",
+		"expo-haptics": "~58.0.8",
+		"expo-keep-awake": "~58.0.4",
+		"expo-notifications": "~58.1.12",
+		"expo-sharing": "~58.0.25",
+		"expo-splash-screen": "~58.0.16",
+		"expo-sqlite": "~58.0.20",
+		"expo-status-bar": "~58.0.6",
+		"expo-system-ui": "~58.0.7",
+		"react": "19.3.0",
+		"react-dom": "19.3.0",
+		"react-native": "0.88.2",
+		"react-native-safe-area-context": "~5.11.1",
+		"react-native-web": "^0.21.4",
+		"zod": "^4.6.7"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "^2.6.12",
+		"@playwright/test": "^1.66.1",
+		"@types/bun": "^1.5.0",
+		"@types/react": "~19.3.0",
+		"typescript": "~6.0.3"
+	},
+	"scripts": {
+		"start": "expo start",
+		"phone": "expo start --tunnel",
+		"web": "expo start --web",
+		"test": "bun test test",
+		"typecheck": "tsc --noEmit",
+		"lint": "biome check .",
+		"lint:fix": "biome check --write .",
+		"build:web": "expo export --platform web",
+		"test:e2e": "bun run build:web && playwright test",
+		"apk": "./scripts/build-apk.sh"
+	},
+	"private": true
+}
