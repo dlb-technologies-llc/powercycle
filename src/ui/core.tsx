@@ -1,78 +1,49 @@
 import { StatusBar } from "expo-status-bar";
-import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
-import { Modal, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { type ReactNode, useEffect, useState } from "react";
+import { Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { danger, font, height, neutral, radius, scrim, space, type Tone, type TypeName, type } from "./theme";
-
-const ToneContext = createContext<Tone>(neutral);
-export const useTone = () => useContext(ToneContext);
-export const ToneProvider = ({ tone, children }: { tone: Tone; children: ReactNode }) => (
-	<ToneContext.Provider value={tone}>{children}</ToneContext.Provider>
-);
+import { color, height, radius, space, type TypeName, type } from "./theme";
 
 // Text and spacing
 
-type TProps = {
-	children: ReactNode;
-	as?: TypeName;
-	soft?: boolean;
-	center?: boolean;
-	lines?: number;
-	color?: string;
-	underline?: boolean;
-};
-export function T({ children, as = "body", soft, center, lines, color, underline }: TProps) {
-	const tone = useTone();
-	const fixed = as === "display" || as === "timer" || as === "title" || as === "figure";
-	return (
-		<Text
-			role={as === "heading" || as === "title" || as === "display" ? "heading" : undefined}
-			numberOfLines={lines}
-			maxFontSizeMultiplier={fixed ? 1.1 : 1.3}
-			style={[
-				type[as],
-				{ color: color ?? (soft ? tone.soft : tone.ink), textAlign: center ? "center" : "left" },
-				fixed && { fontVariant: ["tabular-nums"] },
-				underline && { textDecorationLine: "underline" },
-			]}
-		>
-			{children}
-		</Text>
-	);
-}
+type TProps = { children: ReactNode; as?: TypeName; soft?: boolean; center?: boolean; lines?: number; tint?: string };
+export const T = ({ children, as = "body", soft, center, lines, tint }: TProps) => (
+	<Text
+		role={as === "heading" || as === "title" ? "heading" : undefined}
+		numberOfLines={lines}
+		maxFontSizeMultiplier={as === "title" || as === "load" ? 1.1 : 1.3}
+		style={[
+			type[as],
+			{
+				color: tint ?? (soft ? color.soft : color.ink),
+				textAlign: center ? "center" : "left",
+				fontVariant: ["tabular-nums"],
+			},
+		]}
+	>
+		{children}
+	</Text>
+);
 
 type Gap = keyof typeof space;
 export const Stack = ({ children, gap = "s" }: { children: ReactNode; gap?: Gap }) => (
 	<View style={{ gap: space[gap] }}>{children}</View>
 );
-export const Row = ({ children, gap = "s", wrap }: { children: ReactNode; gap?: Gap; wrap?: boolean }) => (
-	<View
-		style={{
-			flexDirection: "row",
-			alignItems: "center",
-			justifyContent: "space-between",
-			gap: space[gap],
-			flexWrap: wrap ? "wrap" : "nowrap",
-		}}
-	>
+export const Row = ({ children, gap = "s" }: { children: ReactNode; gap?: Gap }) => (
+	<View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space[gap] }}>
 		{children}
 	</View>
 );
 export const Fill = ({ children }: { children?: ReactNode }) => (
 	<View style={{ flex: 1, minWidth: 0 }}>{children}</View>
 );
-export const Section = ({ title, note, children }: { title: string; note?: string; children: ReactNode }) => {
-	const tone = useTone();
-	return (
-		<View style={{ gap: space.m, borderTopWidth: 1, borderColor: tone.line, paddingTop: space.m }}>
-			<View>
-				<T as="heading">{title}</T>
-				{note ? <T soft>{note}</T> : null}
-			</View>
-			{children}
-		</View>
-	);
-};
+export const Section = ({ title, note, children }: { title: string; note?: string; children: ReactNode }) => (
+	<View style={{ gap: space.s }}>
+		<T as="heading">{title}</T>
+		{note ? <T soft>{note}</T> : null}
+		{children}
+	</View>
+);
 
 // Buttons: one shape, two heights
 
@@ -86,7 +57,6 @@ type ButtonProps = {
 	hug?: boolean;
 };
 export function Button({ label, onPress, hint, kind = "control", hug }: ButtonProps) {
-	const tone = useTone();
 	const solid = kind === "action" || kind === "selected";
 	return (
 		<Pressable
@@ -96,23 +66,22 @@ export function Button({ label, onPress, hint, kind = "control", hug }: ButtonPr
 			onPress={onPress}
 			style={({ pressed }) => ({
 				minHeight: kind === "action" ? height.action : height.control,
-				borderRadius: radius.control,
+				borderRadius: radius,
 				paddingHorizontal: hug ? space.m : space.s,
 				flexGrow: hug ? 0 : 1,
 				flexBasis: hug ? "auto" : 0,
-				minWidth: hug ? height.control : 0,
+				minWidth: 0,
 				alignItems: "center",
 				justifyContent: "center",
-				backgroundColor: solid ? tone.accent : tone.control,
-				transform: [{ scale: pressed ? 0.975 : 1 }],
-				opacity: pressed ? 0.85 : 1,
+				backgroundColor: solid ? color.ink : color.fill,
+				opacity: pressed ? 0.7 : 1,
 			})}
 		>
 			<T
-				as={kind === "action" ? "action" : "strong"}
+				as={kind === "action" ? "heading" : "strong"}
 				center
 				lines={2}
-				color={solid ? tone.onAccent : kind === "danger" ? danger : tone.ink}
+				tint={solid ? color.page : kind === "danger" ? color.danger : color.ink}
 			>
 				{label}
 			</T>
@@ -125,7 +94,6 @@ export const WideButton = (props: ButtonProps) => (
 		<Button {...props} />
 	</View>
 );
-
 /** Destructive buttons ask once, in place. */
 export function Confirm({ label, sure, onPress }: { label: string; sure: string; onPress: () => void }) {
 	const [asked, setAsked] = useState(false);
@@ -136,307 +104,7 @@ export function Confirm({ label, sure, onPress }: { label: string; sure: string;
 	}, [asked]);
 	return <WideButton kind="danger" label={asked ? sure : label} onPress={() => (asked ? onPress() : setAsked(true))} />;
 }
-
-// Numbers
-
-const parse = (t: string) => {
-	const n = Number(t.replace(",", "."));
-	return t.trim() !== "" && Number.isFinite(n) && n >= 0 && n < 10_000 ? n : null;
-};
-function StepButton({ sign, label, onPress }: { sign: "−" | "+"; label: string; onPress: () => void }) {
-	const tone = useTone();
-	return (
-		<Pressable
-			role="button"
-			aria-label={label}
-			onPress={onPress}
-			hitSlop={6}
-			style={({ pressed }) => ({
-				width: height.control,
-				height: height.control,
-				borderRadius: radius.control,
-				backgroundColor: tone.control,
-				alignItems: "center",
-				justifyContent: "center",
-				transform: [{ scale: pressed ? 0.93 : 1 }],
-			})}
-		>
-			<View style={{ width: 18, height: 2.5, borderRadius: 2, backgroundColor: tone.ink }} />
-			{sign === "+" ? (
-				<View style={{ position: "absolute", width: 2.5, height: 18, borderRadius: 2, backgroundColor: tone.ink }} />
-			) : null}
-		</Pressable>
-	);
-}
-type StepperProps = {
-	value: number;
-	onChange: (n: number) => void;
-	label: string;
-	step: number;
-	whole?: boolean;
-	unit?: string;
-	min?: number;
-	size?: "row" | "large" | "hero";
-};
-/** A number you can nudge, or tap to type. Every change is kept at once. */
-export function Stepper({ value, onChange, label, step, whole, unit, min = 0, size = "row" }: StepperProps) {
-	const tone = useTone();
-	const tall = useWindowDimensions().height >= 700;
-	const [draft, setDraft] = useState<string | null>(null);
-	const nudge = (by: number) => {
-		setDraft(null);
-		onChange(Math.max(min, Number((value + by).toFixed(2))));
-	};
-	const text = draft ?? String(value);
-	const base = size === "hero" ? (tall ? 108 : 84) : size === "large" ? 44 : 24;
-	const px = text.length > 4 ? base * 0.62 : text.length > 3 ? base * 0.78 : base;
-	const figure = { fontFamily: font.number, fontSize: px, letterSpacing: -px * 0.02 };
-	return (
-		<View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-			<StepButton sign="−" label={`Less ${label}`} onPress={() => nudge(-step)} />
-			<View
-				style={{
-					// In a row the label needs the space, so only the big ones stretch.
-					flexGrow: size === "row" ? 0 : 1,
-					width: size === "row" ? 104 : undefined,
-					height: base * 1.16,
-					flexDirection: "row",
-					alignItems: "baseline",
-					justifyContent: "center",
-					gap: space.xs,
-				}}
-			>
-				{/* Android can't line a unit up with an input's baseline. So text shows the number,
-				    and an invisible input on top takes the typing. */}
-				<View>
-					<Text
-						aria-hidden
-						maxFontSizeMultiplier={1}
-						style={[figure, { lineHeight: base * 1.16, minWidth: 24, textAlign: "center", color: tone.ink }]}
-					>
-						{text || " "}
-					</Text>
-					<TextInput
-						aria-label={label}
-						inputMode={whole ? "numeric" : "decimal"}
-						selectTextOnFocus
-						maxFontSizeMultiplier={1}
-						value={text}
-						onChangeText={(t) => {
-							setDraft(t);
-							const n = parse(t);
-							if (n !== null && n >= min) onChange(whole ? Math.round(n) : n);
-						}}
-						onBlur={() => setDraft(null)}
-						cursorColor={tone.ink}
-						selectionColor={`${tone.accent.slice(0, 7)}40`}
-						style={[
-							figure,
-							{
-								position: "absolute",
-								top: 0,
-								bottom: 0,
-								left: -space.s,
-								right: -space.s,
-								padding: 0,
-								textAlign: "center",
-								color: "transparent",
-							},
-						]}
-					/>
-				</View>
-				{unit ? (
-					<T as={size === "row" ? "body" : "heading"} soft>
-						{unit}
-					</T>
-				) : null}
-			</View>
-			<StepButton sign="+" label={`More ${label}`} onPress={() => nudge(step)} />
-		</View>
-	);
-}
-/** A labelled number on one line. */
-export const NumberRow = ({ title, ...props }: Omit<StepperProps, "size"> & { title: string }) => (
-	<Row>
-		<Fill>
-			<T>{title}</T>
-		</Fill>
-		<Stepper {...props} />
-	</Row>
-);
-
-export function TextField({
-	label,
-	placeholder,
-	value,
-	onChange,
-}: {
-	label: string;
-	placeholder: string;
-	value: string;
-	onChange: (t: string) => void;
-}) {
-	const tone = useTone();
-	return (
-		<TextInput
-			aria-label={label}
-			placeholder={placeholder}
-			placeholderTextColor={tone.soft}
-			value={value}
-			onChangeText={onChange}
-			maxLength={40}
-			style={[
-				type.body,
-				{
-					flex: 1,
-					minWidth: 0,
-					height: height.control,
-					borderRadius: radius.control,
-					borderWidth: 1.5,
-					borderColor: tone.track,
-					paddingHorizontal: space.m,
-					color: tone.ink,
-				},
-			]}
-		/>
-	);
-}
-
-// Page structure
-
-export interface Action {
-	label: string;
-	hint?: string;
-	onPress: () => void;
-}
-/** The bottom of every screen: one main action, then up to three others, all equal. */
-export function ActionBar({ main, others = [] }: { main?: Action; others?: Action[] }) {
-	return (
-		<View style={{ gap: space.s, paddingTop: space.s }}>
-			{main ? <WideButton kind="action" {...main} /> : null}
-			{others.length ? (
-				<View style={{ flexDirection: "row", gap: space.s }}>
-					{others.map((x) => (
-						<Button key={x.label} {...x} />
-					))}
-				</View>
-			) : null}
-		</View>
-	);
-}
-/** Every screen: content that scrolls, and actions that stay under your thumb. */
-export function Screen({
-	title,
-	top,
-	behind,
-	spread,
-	main,
-	others,
-	children,
-}: {
-	title?: string;
-	top?: ReactNode;
-	behind?: ReactNode;
-	/** Space content out to fill the height. */
-	spread?: boolean;
-	main?: Action;
-	others?: Action[];
-	children: ReactNode;
-}) {
-	const tone = useTone();
-	const inset = useSafeAreaInsets();
-	return (
-		<View style={{ flex: 1, backgroundColor: tone.page, overflow: "hidden" }}>
-			<StatusBar style={tone.statusBar} />
-			{behind}
-			<View
-				style={{
-					flex: 1,
-					paddingTop: inset.top + space.s,
-					paddingBottom: inset.bottom + space.m,
-					paddingHorizontal: space.m,
-				}}
-			>
-				{top ? <View style={{ paddingBottom: space.s }}>{top}</View> : null}
-				<ScrollView
-					keyboardShouldPersistTaps="handled"
-					showsVerticalScrollIndicator={false}
-					style={{ flex: 1, marginHorizontal: -space.m }}
-					contentContainerStyle={{
-						flexGrow: 1,
-						gap: spread ? space.s : space.l,
-						justifyContent: spread ? "space-evenly" : "flex-start",
-						paddingHorizontal: space.m,
-						paddingVertical: spread ? space.xs : space.m,
-					}}
-				>
-					{title ? <T as="title">{title}</T> : null}
-					{children}
-				</ScrollView>
-				<ActionBar main={main} others={others} />
-			</View>
-		</View>
-	);
-}
-
-export const Sheet = ({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) => {
-	const inset = useSafeAreaInsets();
-	return (
-		<ToneProvider tone={neutral}>
-			<Modal transparent animationType="fade" onRequestClose={onClose}>
-				<View style={{ flex: 1, width: "100%", maxWidth: 520, alignSelf: "center" }}>
-					<Pressable
-						aria-label="Close"
-						onPress={onClose}
-						style={{ flex: 1, backgroundColor: scrim, marginBottom: -radius.sheet }}
-					/>
-					<View
-						style={{
-							backgroundColor: neutral.page,
-							borderTopLeftRadius: radius.sheet,
-							borderTopRightRadius: radius.sheet,
-							padding: space.l,
-							paddingBottom: inset.bottom + space.l,
-							gap: space.m,
-						}}
-					>
-						<T as="heading">{title}</T>
-						{children}
-					</View>
-				</View>
-			</Modal>
-		</ToneProvider>
-	);
-};
-
-export const Notice = ({ children }: { children: ReactNode }) => {
-	const tone = useTone();
-	return (
-		<View role="status" style={{ backgroundColor: tone.control, borderRadius: radius.control, padding: space.m }}>
-			<T as="strong">{children}</T>
-		</View>
-	);
-};
-export const ErrorBanner = ({ children, onPress }: { children: ReactNode; onPress: () => void }) => (
-	<Pressable
-		role="alert"
-		onPress={onPress}
-		style={{
-			position: "absolute",
-			left: space.m,
-			right: space.m,
-			top: space.xl,
-			padding: space.m,
-			borderRadius: radius.control,
-			backgroundColor: danger,
-		}}
-	>
-		<T as="strong" color={neutral.page}>
-			{children}
-		</T>
-	</Pressable>
-);
-/** A line of text you can press. */
+/** Text you can press. */
 export const TextLink = ({
 	children,
 	label,
@@ -453,14 +121,324 @@ export const TextLink = ({
 		aria-label={label}
 		aria-expanded={expanded}
 		onPress={onPress}
-		style={{ minHeight: 44, justifyContent: "center" }}
+		style={{ minHeight: height.row, justifyContent: "center" }}
 	>
 		{children}
 	</Pressable>
 );
-/** The rest countdown. */
-export const Timer = ({ children }: { children: string }) => (
-	<View role="timer">
-		<T as="timer">{children}</T>
+
+// Numbers
+
+const parse = (t: string) => {
+	const n = Number(t.replace(",", "."));
+	return t.trim() !== "" && Number.isFinite(n) && n >= 0 && n < 10_000 ? n : null;
+};
+const Nudge = ({ plus, label, onPress }: { plus?: boolean; label: string; onPress: () => void }) => (
+	<Pressable
+		role="button"
+		aria-label={label}
+		onPress={onPress}
+		style={({ pressed }) => ({
+			width: 44,
+			height: "100%",
+			alignItems: "center",
+			justifyContent: "center",
+			backgroundColor: pressed ? color.line : "transparent",
+		})}
+	>
+		<View style={{ width: 14, height: 2, backgroundColor: color.ink }} />
+		{plus ? <View style={{ position: "absolute", width: 2, height: 14, backgroundColor: color.ink }} /> : null}
+	</Pressable>
+);
+type StepperProps = {
+	value: number;
+	onChange: (n: number) => void;
+	label: string;
+	step: number;
+	whole?: boolean;
+	min?: number;
+};
+/** A number you can nudge, or tap and type over. Every change is kept at once. */
+export function Stepper({ value, onChange, label, step, whole, min = 0 }: StepperProps) {
+	// Typing starts from empty with the old number as a hint. Selecting the text instead
+	// loses digits on Android, which reselects it on every keystroke.
+	const [draft, setDraft] = useState<string | null>(null);
+	const nudge = (by: number) => {
+		setDraft(null);
+		onChange(Math.max(min, Number((value + by).toFixed(2))));
+	};
+	return (
+		<View
+			style={{
+				flexDirection: "row",
+				height: height.control,
+				borderRadius: radius,
+				borderWidth: 1,
+				borderColor: draft === null ? color.track : color.now,
+				backgroundColor: color.page,
+				overflow: "hidden",
+			}}
+		>
+			<Nudge label={`Less ${label}`} onPress={() => nudge(-step)} />
+			<TextInput
+				aria-label={label}
+				inputMode={whole ? "numeric" : "decimal"}
+				maxFontSizeMultiplier={1.1}
+				placeholder={String(value)}
+				placeholderTextColor={color.track}
+				value={draft ?? String(value)}
+				onFocus={() => setDraft("")}
+				onBlur={() => setDraft(null)}
+				onChangeText={(t) => {
+					setDraft(t);
+					const n = parse(t);
+					if (n !== null && n >= min) onChange(whole ? Math.round(n) : n);
+				}}
+				style={[
+					type.heading,
+					{
+						lineHeight: undefined,
+						flex: 1,
+						minWidth: 52,
+						padding: 0,
+						textAlign: "center",
+						textAlignVertical: "center",
+						color: color.ink,
+						fontVariant: ["tabular-nums"],
+					},
+				]}
+			/>
+			<Nudge plus label={`More ${label}`} onPress={() => nudge(step)} />
+		</View>
+	);
+}
+/** A labelled number on one line. */
+export const NumberRow = ({ title, note, ...props }: StepperProps & { title: string; note?: string }) => (
+	<View
+		style={{
+			flexDirection: "row",
+			alignItems: "center",
+			gap: space.m,
+			minHeight: 64,
+			borderTopWidth: 1,
+			borderColor: color.line,
+			paddingVertical: space.s,
+		}}
+	>
+		<View style={{ flex: 1, minWidth: 0 }}>
+			<T as="strong">{title}</T>
+			{note ? (
+				<T as="small" soft>
+					{note}
+				</T>
+			) : null}
+		</View>
+		<View style={{ width: 160 }}>
+			<Stepper {...props} />
+		</View>
 	</View>
+);
+/** Two labelled numbers side by side. */
+export const NumberPair = ({ children }: { children: ReactNode }) => (
+	<View style={{ flexDirection: "row", gap: space.s }}>{children}</View>
+);
+export const NumberField = ({ title, ...props }: StepperProps & { title: string }) => (
+	<View style={{ flex: 1, minWidth: 0, gap: space.xs }}>
+		<T as="small" soft>
+			{title}
+		</T>
+		<Stepper {...props} />
+	</View>
+);
+export const TextField = ({
+	label,
+	placeholder,
+	value,
+	onChange,
+}: {
+	label: string;
+	placeholder: string;
+	value: string;
+	onChange: (t: string) => void;
+}) => (
+	<TextInput
+		aria-label={label}
+		placeholder={placeholder}
+		placeholderTextColor={color.soft}
+		value={value}
+		onChangeText={onChange}
+		maxLength={40}
+		style={[
+			type.body,
+			{
+				lineHeight: undefined,
+				flex: 1,
+				minWidth: 0,
+				height: height.control,
+				borderRadius: radius,
+				borderWidth: 1,
+				borderColor: color.track,
+				paddingHorizontal: space.m,
+				color: color.ink,
+			},
+		]}
+	/>
+);
+
+// Choices
+
+/** One line in a pick list. `many` shows a checkbox, otherwise a radio button. */
+export const Choice = ({
+	label,
+	detail,
+	on,
+	many,
+	onPress,
+}: {
+	label: string;
+	detail?: string;
+	on: boolean;
+	many?: boolean;
+	onPress: () => void;
+}) => (
+	<Pressable
+		role={many ? "checkbox" : "radio"}
+		aria-label={label}
+		aria-checked={on}
+		onPress={onPress}
+		style={({ pressed }) => ({
+			flexDirection: "row",
+			alignItems: "center",
+			gap: 12,
+			minHeight: height.control,
+			borderTopWidth: 1,
+			borderColor: color.line,
+			opacity: pressed ? 0.6 : 1,
+		})}
+	>
+		<View
+			style={{
+				width: 20,
+				height: 20,
+				borderRadius: many ? 5 : 10,
+				borderWidth: on ? 6 : 1.5,
+				borderColor: on ? color.now : color.track,
+				backgroundColor: color.page,
+			}}
+		/>
+		<View style={{ flex: 1, minWidth: 0 }}>
+			<T as={on ? "strong" : "body"} lines={1}>
+				{label}
+			</T>
+		</View>
+		{detail ? <T soft={!on}>{detail}</T> : null}
+	</Pressable>
+);
+
+// Page structure
+
+export interface Action {
+	label: string;
+	hint?: string;
+	onPress: () => void;
+}
+/** Every screen: content that scrolls, then one main action and up to three others in the same place. */
+export function Screen({
+	title,
+	note,
+	top,
+	foot,
+	main,
+	others = [],
+	children,
+}: {
+	title?: string;
+	note?: string;
+	top?: ReactNode;
+	foot?: ReactNode;
+	main?: Action;
+	others?: Action[];
+	children?: ReactNode;
+}) {
+	const inset = useSafeAreaInsets();
+	return (
+		<View
+			style={{ flex: 1, backgroundColor: color.page, paddingTop: inset.top, paddingBottom: inset.bottom + space.m }}
+		>
+			<StatusBar style="dark" />
+			{top}
+			<ScrollView
+				keyboardShouldPersistTaps="handled"
+				showsVerticalScrollIndicator={false}
+				style={{ flex: 1 }}
+				contentContainerStyle={{
+					gap: space.xl,
+					paddingHorizontal: space.m,
+					paddingTop: space.l,
+					paddingBottom: space.l,
+				}}
+			>
+				{title ? (
+					<View style={{ gap: space.xs }}>
+						<T as="title">{title}</T>
+						{note ? <T soft>{note}</T> : null}
+					</View>
+				) : null}
+				{children}
+			</ScrollView>
+			<View
+				style={{ gap: space.s, paddingHorizontal: space.m, paddingTop: 12, borderTopWidth: 1, borderColor: color.line }}
+			>
+				{foot}
+				{main ? <WideButton kind="action" {...main} /> : null}
+				{others.length ? (
+					<View style={{ flexDirection: "row", gap: space.s }}>
+						{others.map((x) => (
+							<Button key={x.label} {...x} />
+						))}
+					</View>
+				) : null}
+			</View>
+		</View>
+	);
+}
+export const Sheet = ({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) => {
+	const inset = useSafeAreaInsets();
+	return (
+		<Modal transparent animationType="fade" onRequestClose={onClose}>
+			<View style={{ flex: 1, width: "100%", maxWidth: 520, alignSelf: "center" }}>
+				<Pressable aria-label="Close" onPress={onClose} style={{ flex: 1, backgroundColor: color.scrim }} />
+				<View
+					style={{ backgroundColor: color.page, padding: space.l, paddingBottom: inset.bottom + space.l, gap: space.m }}
+				>
+					<T as="heading">{title}</T>
+					{children}
+				</View>
+			</View>
+		</Modal>
+	);
+};
+export const Notice = ({ children }: { children: ReactNode }) => (
+	<View role="status" style={{ backgroundColor: color.nowFill, borderRadius: radius, padding: space.m }}>
+		<T>{children}</T>
+	</View>
+);
+export const ErrorBanner = ({ children, onPress }: { children: ReactNode; onPress: () => void }) => (
+	<Pressable
+		role="alert"
+		onPress={onPress}
+		style={{
+			position: "absolute",
+			left: space.m,
+			right: space.m,
+			top: space.xl,
+			padding: space.m,
+			borderRadius: radius,
+			backgroundColor: color.danger,
+		}}
+	>
+		<T as="strong" tint={color.page}>
+			{children}
+		</T>
+	</Pressable>
 );
