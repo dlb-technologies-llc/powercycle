@@ -27,6 +27,7 @@ Read `README.md` first for the layout and checks. The rules that matter:
 - Buttons have one shape and two heights. Every screen's actions go in the bar at the bottom.
 - Color means one thing: how close a weight is to your max (`heat` in `theme.ts`). Everything else uses the tokens in `src/global.css`.
 - Components are shadcn for React Native (React Native Reusables on Uniwind). Add more with `bunx @react-native-reusables/cli@latest add --styling-library uniwind <name>`, then wrap them in `src/ui`.
+- Lifters know RPE and their own weights. Record what they say; don't adjust their weights from it.
 - Never ignore a tap silently. Rest ends only when the next set starts.
 - One thing on screen is about one set. Never put controls for a finished set beside numbers for the next one.
 - Look like a training log for experienced lifters: no illustrations, no jargon, no settings for things the app can work out.
