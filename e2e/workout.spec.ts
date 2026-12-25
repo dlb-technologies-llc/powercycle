@@ -26,16 +26,16 @@ test("four maxes build the whole cycle", async ({ page }) => {
 
 test("lifting has nothing to choose; resting corrects the set you just did", async ({ page }) => {
 	await begin(page);
-	await expect(page.getByText("140 lb × 10")).toBeVisible();
+	await expect(page.getByRole("heading", { name: "140 lb × 10" })).toBeVisible();
 	await expect(weight(page)).toHaveCount(0);
 	await tap(page, "Done");
 	await expect(weight(page)).toHaveValue("140");
 	await expect(page.getByRole("timer")).toHaveText(/0:5\d|1:00/);
 	await reps(page).fill("8");
 	await expect(button(page, "Set 1, 140 × 8. Edit")).toBeVisible();
-	await expect(page.getByText("Next", { exact: true })).toBeVisible();
+	await expect(page.getByText("Up next, set 2")).toBeVisible();
 	await tap(page, "Start next set");
-	await expect(page.getByText("175 lb × 5")).toBeVisible();
+	await expect(page.getByRole("heading", { name: "175 lb × 5" })).toBeVisible();
 	await expect(button(page, "Set 1, 140 × 8. Edit")).toContainText("0:0");
 });
 
@@ -71,9 +71,9 @@ test("choose the second lift and an accessory, skip through, and find it in hist
 test("undo a skip", async ({ page }) => {
 	await begin(page);
 	await tap(page, "Skip set");
-	await expect(page.getByText("175 lb × 5")).toBeVisible();
+	await expect(page.getByRole("heading", { name: "175 lb × 5" })).toBeVisible();
 	await tap(page, "Undo");
-	await expect(page.getByText("140 lb × 10")).toBeVisible();
+	await expect(page.getByRole("heading", { name: "140 lb × 10" })).toBeVisible();
 });
 
 test("reopening goes back to the same place with rest still counting", async ({ page }) => {

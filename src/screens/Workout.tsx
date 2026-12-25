@@ -1,15 +1,15 @@
 import * as Haptics from "expo-haptics";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { useEffect, useRef, useState } from "react";
-import { Platform } from "react-native";
+import { Platform, useWindowDimensions } from "react-native";
 import * as a from "../engine/actions";
 import { estimateMax, increment, roundTo } from "../engine/maths";
 import { currentSet, type Exercise, exercisesOf, preferredExercise, prefill } from "../engine/query";
 import type { Rest, Session, SetLog } from "../engine/types";
 import { act, actUndoable, clearUndo, undo, useCanUndo, useData } from "../store";
-import { Button, Row, Screen, Section, Sheet, Stack, T, TextField, WideButton } from "../ui/core";
+import { Button, Fill, Panel, Row, Screen, Section, Sheet, Stack, T, TextField, WideButton } from "../ui/core";
 import { DidFields, EditSet } from "../ui/EditSet";
-import { clock, LiftTabs, load, midSentence, RestTimer, SessionLog, SetTable } from "../ui/log";
+import { clock, HeatBars, Hero, LiftTabs, load, midSentence, RestTimer, SessionLog, SetTable } from "../ui/log";
 
 const buzz = (kind: "tap" | "over") => {
 	if (Platform.OS === "web") return;
@@ -40,6 +40,9 @@ function useRest(rest: Rest | null, since: number | null) {
 	return { left: Math.max(0, (endsAt - now) / 1000), sinceLast: since ? Math.max(0, (now - since) / 1000) : null };
 }
 
+const repsPlan = (s: SetLog) =>
+	s.planRepsMax > s.planReps ? `${s.planReps}–${s.planRepsMax}` : `${s.planReps}${s.amrap ? "+" : ""}`;
+
 /** What an all-out set says about your max. */
 function maxNote(s: SetLog) {
 	if (!s.amrap || s.reps < 1) return null;
@@ -68,12 +71,15 @@ function Lift({ session, set, exercises, onLeave }: Props & { set: SetLog }) {
 	const [editing, setEditing] = useState<string | null>(null);
 	const [swapping, setSwapping] = useState(false);
 	const [looking, setLooking] = useState<number | null>(null);
+	const screen = useWindowDimensions().height;
 	const lastTap = useRef(0);
 
 	const cycle = d.cycles[session.cycleId];
 	const day = cycle?.program.days[session.day];
 	const slot = day && [day.secondary, ...day.extras].find((x) => x.key === set.slot);
-	const pct = set.kind === "main" ? cycle?.program.rounds[session.round]?.sets[set.idx]?.pct : undefined;
+	const round = cycle?.program.rounds[session.round];
+	const pct = set.kind === "main" ? round?.sets[set.idx]?.pct : undefined;
+	const target = repsPlan(set);
 	// While resting, the set you just did stays open for correcting, even if it was another exercise.
 	const resting = left > 0 && last !== undefined;
 	const shown = looking ?? (resting ? last.ex : set.ex);
@@ -110,16 +116,7 @@ function Lift({ session, set, exercises, onLeave }: Props & { set: SetLog }) {
 			<Screen
 				top={<LiftTabs exercises={exercises} current={shown} onPick={pick} />}
 				foot={
-					resting && d.rest ? (
-						<RestTimer left={left} total={d.rest.total}>
-							<Button
-								hug
-								label="+30 s"
-								hint="Add 30 seconds of rest"
-								onPress={() => act((x, now) => a.extendRest(x, 30, now))}
-							/>
-						</RestTimer>
-					) : last && sinceLast !== null ? (
+					!resting && last && sinceLast !== null ? (
 						<T soft>{`Rest over. ${clock(sinceLast)} since your last set.`}</T>
 					) : null
 				}
@@ -128,9 +125,10 @@ function Lift({ session, set, exercises, onLeave }: Props & { set: SetLog }) {
 						? {
 								label: changing ? `Start ${midSentence(set.exercise)}` : `Start set ${set.idx + 1}`,
 								hint: "Start next set",
+								pct,
 								onPress: () => once(() => act(a.endRest)),
 							}
-						: { label: "Done", onPress: () => once(() => actUndoable((x, now) => a.completeSet(x, set.id, now))) }
+						: { label: "Done", pct, onPress: () => once(() => actUndoable((x, now) => a.completeSet(x, set.id, now))) }
 				}
 				others={[
 					canUndo ? { label: "Undo", onPress: undo } : { label: "Home", onPress: onLeave },
@@ -153,39 +151,90 @@ function Lift({ session, set, exercises, onLeave }: Props & { set: SetLog }) {
 					},
 				]}
 			>
-				{exercise ? (
-					<SetTable
-						sets={exercise.sets}
-						onPick={setEditing}
-						nextId={resting ? set.id : undefined}
-						openId={resting ? last.id : set.id}
-						open={
-							resting ? (
-								<>
-									<DidFields id={last.id} />
-									<T soft={!maxNote(last)}>{maxNote(last) ?? "Change this if the set went differently."}</T>
-								</>
-							) : (
-								<>
-									<T as="load">{`${set.weight || "Bodyweight"}${set.weight ? ` ${set.unit}` : ""} × ${slot ? `${set.planReps}–${set.planRepsMax}` : `${set.planReps}${set.amrap ? "+" : ""}`}`}</T>
-									<T>
-										{slot
-											? `Stop ${slot.reserve[0]} to ${slot.reserve[1]} reps short of failure.`
-											: `${Math.round((pct ?? 0) * 100)}% of your max.${set.amrap ? " As many good reps as you can." : ""}`}
-									</T>
-									{note ? <T soft>{note}</T> : null}
-									{slot ? (
-										<Row>
-											<Button hug label="Swap exercise" onPress={() => setSwapping(true)} />
-										</Row>
-									) : null}
-								</>
-							)
-						}
-					/>
-				) : null}
-				{changing && shown === last.ex ? (
-					<T>{`Next: ${midSentence(set.exercise)}, ${load(set.weight, `${set.planReps}${set.planRepsMax > set.planReps ? `–${set.planRepsMax}` : ""}`)}`}</T>
+				{looking !== null && exercise ? (
+					<Section title={exercise.name} note="Tap a set to fix it.">
+						<SetTable sets={exercise.sets} onPick={setEditing} />
+					</Section>
+				) : resting && d.rest ? (
+					<Stack gap="l">
+						<RestTimer left={left} total={d.rest.total}>
+							<Button
+								hug
+								label="+30 s"
+								hint="Add 30 seconds of rest"
+								onPress={() => act((x, now) => a.extendRest(x, 30, now))}
+							/>
+						</RestTimer>
+						<Panel>
+							<T as="heading">
+								{changing
+									? `You just did ${midSentence(last.exercise)}, set ${last.idx + 1}`
+									: `You just did set ${last.idx + 1}`}
+							</T>
+							<DidFields id={last.id} />
+							{maxNote(last) ? <T>{maxNote(last)}</T> : null}
+						</Panel>
+						<Row>
+							<Stack gap="xs">
+								<T soft>{changing ? `Up next, ${midSentence(set.exercise)}` : `Up next, set ${set.idx + 1}`}</T>
+								<T as="load">{load(set.weight, target)}</T>
+							</Stack>
+							{slot ? <Button hug label="Swap" hint="Swap exercise" onPress={() => setSwapping(true)} /> : null}
+						</Row>
+					</Stack>
+				) : (
+					<Stack gap="m">
+						<Hero
+							value={set.weight ? String(set.weight) : "Bodyweight"}
+							unit={set.weight ? set.unit : ""}
+							label={`${set.weight || "Bodyweight"}${set.weight ? ` ${set.unit}` : ""} × ${target}`}
+						>
+							<T as="title" plain>{`${target} ${target === "1" ? "rep" : "reps"}`}</T>
+						</Hero>
+						<Stack gap="xs">
+							<T>
+								{slot
+									? `Stop ${slot.reserve[0]} to ${slot.reserve[1]} reps short of failure.`
+									: `${Math.round((pct ?? 0) * 100)}% of your max.${set.amrap ? " As many good reps as you can." : ""}`}
+							</T>
+							{note ? <T soft>{note}</T> : null}
+						</Stack>
+						{slot ? (
+							<Row>
+								<Button hug label="Swap exercise" onPress={() => setSwapping(true)} />
+							</Row>
+						) : null}
+					</Stack>
+				)}
+				{looking === null && exercise ? (
+					<>
+						<Fill />
+						<HeatBars
+							tall={resting ? 84 : Math.max(84, Math.min(230, screen - 620))}
+							bars={exercise.sets.map((s) => {
+								const logged = s.status !== "pending";
+								return {
+									id: s.id,
+									pct: s.kind === "main" ? round?.sets[s.idx]?.pct : undefined,
+									weight: s.weight,
+									reps: s.status === "done" ? s.reps : repsPlan(s),
+									rest: s.restedSec === null ? "" : clock(s.restedSec),
+									state:
+										s.status === "done"
+											? "done"
+											: s.status === "skipped"
+												? "skipped"
+												: s.id === set.id && !resting
+													? "now"
+													: "todo",
+									label: logged
+										? `Set ${s.idx + 1}, ${s.status === "done" ? load(s.weight, s.reps) : "skipped"}. Edit`
+										: `Set ${s.idx + 1}, ${load(s.weight, repsPlan(s))}`,
+									onPress: logged ? () => setEditing(s.id) : undefined,
+								};
+							})}
+						/>
+					</>
 				) : null}
 			</Screen>
 			{editing ? <EditSet id={editing} onClose={() => setEditing(null)} /> : null}
