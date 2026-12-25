@@ -4,7 +4,7 @@ import * as a from "../src/engine/actions";
 import { activeSession, currentSet } from "../src/engine/query";
 import { emptyData } from "../src/engine/types";
 import { prime } from "../src/programs/prime";
-import { type Db, load, migrate, save } from "../src/storage/sql";
+import { type Db, load, MIGRATIONS, migrate, save } from "../src/storage/sql";
 
 const open = (): Db => {
 	const s = new Database(":memory:");
@@ -59,4 +59,20 @@ test("refuses data from a newer version", () => {
 	const db = open();
 	db.exec("PRAGMA user_version = 99");
 	expect(() => migrate(db)).toThrow("newer version");
+});
+
+test("data from the first release upgrades with nothing lost", () => {
+	const db = open();
+	db.exec(MIGRATIONS[0] ?? "");
+	db.exec("PRAGMA user_version = 1");
+	const d = a.startSession(
+		a.startCycle(emptyData(), prime, "lb", { squat: 315, bench: 225, deadlift: 405, press: 135 }, T),
+		0,
+		0,
+		T,
+	);
+	const old = Object.fromEntries(Object.entries(d.sets).map(([id, { restedSec: _, ...s }]) => [id, s]));
+	save(db, emptyData(), { ...d, sets: old as typeof d.sets });
+	migrate(db);
+	expect(load(db)).toEqual(d);
 });
