@@ -1,98 +1,95 @@
 import { expect, type Page, test } from "@playwright/test";
 
-const tap = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true }).click();
-/** Done ignores bounces, so wait like a person would. */
-const done = async (page: Page) => {
-	await page.waitForTimeout(950);
-	await tap(page, "Done");
+const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true });
+/** Buttons that log ignore bounces, so wait like a person would. */
+const tap = async (page: Page, name: string | RegExp) => {
+	if (["Done", "Start next set"].includes(String(name)) || /Skip/.test(String(name))) await page.waitForTimeout(950);
+	await button(page, name).click();
 };
 const weight = (page: Page) => page.getByLabel("weight", { exact: true });
 const reps = (page: Page) => page.getByLabel("reps", { exact: true });
 
-test.beforeEach(async ({ page }, info) => {
+test.beforeEach(async ({ page }) => {
 	page.on("pageerror", (e) => {
 		throw e;
 	});
 	await page.goto("/");
-	await page.getByLabel("Squat weight", { exact: true }).fill("315");
-	await page.screenshot({ path: info.outputPath("setup.png") });
-	await tap(page, "Start cycle");
-	await page.screenshot({ path: info.outputPath("start.png") });
-	await tap(page, "Start");
+	await page.getByLabel("Squat max", { exact: true }).fill("315");
+	await tap(page, "Build my cycle");
+});
+const begin = (page: Page) => tap(page, "Start");
+
+test("four maxes build the whole cycle", async ({ page }) => {
+	for (const top of ["270", "285", "300", "220"])
+		await expect(page.getByText(top, { exact: true }).first()).toBeAttached();
 });
 
-test("a set takes one tap, and the next one is ready", async ({ page }, info) => {
+test("lifting has nothing to choose; resting corrects the set you just did", async ({ page }) => {
+	await begin(page);
+	await expect(page.getByText("140 lb × 10")).toBeVisible();
+	await expect(weight(page)).toHaveCount(0);
+	await tap(page, "Done");
 	await expect(weight(page)).toHaveValue("140");
-	await expect(reps(page)).toHaveValue("10");
-	await page.screenshot({ path: info.outputPath("lift.png") });
-	await done(page);
-	await expect(weight(page)).toHaveValue("175");
 	await expect(page.getByRole("timer")).toHaveText(/0:5\d|1:00/);
-	await expect(page.getByText("Take off 2.5, add 10, 10 per side")).toBeVisible();
-	await page.screenshot({ path: info.outputPath("rest.png") });
+	await reps(page).fill("8");
+	await expect(button(page, "Set 1, 140 × 8. Edit")).toBeVisible();
+	await expect(page.getByText("Next", { exact: true })).toBeVisible();
+	await tap(page, "Start next set");
+	await expect(page.getByText("175 lb × 5")).toBeVisible();
+	await expect(button(page, "Set 1, 140 × 8. Edit")).toContainText("0:0");
 });
 
-test("skip to the second lift, change the weight once, finish, and find it in history", async ({ page }, info) => {
-	await done(page);
-	await tap(page, /^Skip the rest and go to/);
-	await expect(page.getByRole("tab", { name: "Pause squat" })).toHaveAttribute("aria-selected", "true");
-	await weight(page).fill("155");
-	await reps(page).fill("8");
-	await page.screenshot({ path: info.outputPath("second.png") });
-	await done(page);
-	await expect(weight(page)).toHaveValue("155");
-	await expect(reps(page)).toHaveValue("8");
+test("typing a number replaces it, digit by digit", async ({ page }) => {
+	await begin(page);
+	await tap(page, "Done");
+	await weight(page).click();
+	await page.keyboard.type("185", { delay: 60 });
+	await expect(button(page, "Set 1, 185 × 10. Edit")).toBeVisible();
+	await weight(page).click();
+	await reps(page).click(); // left empty, so nothing changes
+	await expect(button(page, "Set 1, 185 × 10. Edit")).toBeVisible();
+});
+
+test("choose the second lift and an accessory, skip through, and find it in history", async ({ page }) => {
+	await page.getByRole("radio", { name: "Front squat" }).click();
+	await page.getByRole("checkbox", { name: "Leg extension" }).click();
+	await begin(page);
+	await tap(page, "Done");
+	await tap(page, "Skip the rest and go to Front squat");
+	await tap(page, "Start next set");
+	await tap(page, "Done");
+	await tap(page, "Skip the rest and go to Leg extension");
 	await tap(page, "Skip the rest and finish");
 	await expect(page.getByText("2 sets done")).toBeVisible();
-	await page.screenshot({ path: info.outputPath("summary.png") });
 	await tap(page, "Finish workout");
-	await expect(page.getByText("Bench press", { exact: true })).toBeVisible();
-	await page.screenshot({ path: info.outputPath("home.png") });
+	await expect(page.getByRole("heading", { name: "Bench press" })).toBeVisible();
 	await tap(page, "History");
 	await page.getByText("Round 1, best 140 lb × 10, 2 sets").click();
-	await expect(page.getByText("155 × 8")).toBeVisible();
-	await page.screenshot({ path: info.outputPath("history.png") });
+	await expect(page.getByText("Front squat")).toBeVisible();
 });
 
-test("undo a skip, and fix the last set", async ({ page }) => {
-	await done(page);
+test("undo a skip", async ({ page }) => {
+	await begin(page);
 	await tap(page, "Skip set");
-	await expect(weight(page)).toHaveValue("205");
+	await expect(page.getByText("175 lb × 5")).toBeVisible();
 	await tap(page, "Undo");
-	await expect(weight(page)).toHaveValue("175");
-	await page.getByText("Fix", { exact: true }).click();
-	const sheet = page.getByRole("dialog");
-	await sheet.getByLabel("reps", { exact: true }).fill("7");
-	await sheet.getByRole("button", { name: "Close" }).last().click();
-	await expect(page.getByText(/140 × 7/)).toBeVisible();
-	await expect(reps(page)).toHaveValue("5");
+	await expect(page.getByText("140 lb × 10")).toBeVisible();
 });
 
-test("reopening goes back to the same set with rest still counting", async ({ page }) => {
-	await done(page);
+test("reopening goes back to the same place with rest still counting", async ({ page }) => {
+	await begin(page);
+	await tap(page, "Done");
 	await page.reload();
-	await expect(weight(page)).toHaveValue("175");
+	await expect(weight(page)).toHaveValue("140");
 	await expect(page.getByRole("timer")).toHaveText(/0:\d\d/);
 });
 
-test("nothing is cut off on a small phone, and the big button never moves", async ({ page }) => {
+test("on a small phone nothing is cut off and the main button stays put", async ({ page }) => {
 	await page.setViewportSize({ width: 360, height: 640 });
-	const button = page.getByRole("button", { name: "Done", exact: true });
-	const before = await button.boundingBox();
-	await done(page);
-	expect(await button.boundingBox()).toEqual(before);
+	await begin(page);
+	const before = await button(page, "Done").boundingBox();
+	await tap(page, "Done");
+	expect(await button(page, "Start next set").boundingBox()).toEqual(before);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
-	for (const name of ["Undo", "Skip set", "Done"])
-		await expect(page.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
-});
-
-test("swap the second lift and add an extra", async ({ page }) => {
-	await page.getByRole("tab", { name: "Pause squat" }).click();
-	await tap(page, "Swap lift");
-	await tap(page, "Box squat");
-	await done(page);
-	await tap(page, "Skip the rest and go to Squat");
-	await tap(page, "Skip the rest and finish");
-	await tap(page, "Add leg extension");
-	await expect(page.getByRole("tab", { name: "Leg extension" })).toHaveAttribute("aria-selected", "true");
+	await expect(weight(page)).toBeInViewport({ ratio: 1 });
 });
