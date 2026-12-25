@@ -1,73 +1,100 @@
 import { LinearGradient } from "expo-linear-gradient";
-import { type ReactNode, useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { ChevronDown, Pencil } from "lucide-react-native";
+import { type ReactNode, useEffect, useState } from "react";
+import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
+import { Icon } from "@/components/ui/icon";
+import { Progress } from "@/components/ui/progress";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Text } from "@/components/ui/text";
+import { cn } from "@/lib/utils";
 import { type Exercise, exercisesOf, roundGoal, type SlotState } from "../engine/query";
 import type { Cycle, SetLog } from "../engine/types";
 import { useData } from "../store";
-import { Row, Stack, T } from "./core";
+import { Button, List, Panel, Row, T, Tag } from "./core";
 import { EditSet } from "./EditSet";
-import { color, heat, height, onHeat, space } from "./theme";
+import { heat, onHeat } from "./theme";
 
 export const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec) % 60).padStart(2, "0")}`;
 export const load = (weight: number, reps: string | number) => `${weight || "BW"} × ${reps}`;
-export const planned = (s: SetLog) =>
-	load(
-		s.kind === "main" ? s.planWeight : s.weight,
-		s.planRepsMax > s.planReps ? `${s.planReps}–${s.planRepsMax}` : `${s.planReps}${s.amrap ? "+" : ""}`,
-	);
+export const repsPlan = (s: SetLog) =>
+	s.planRepsMax > s.planReps ? `${s.planReps}–${s.planRepsMax}` : `${s.planReps}${s.amrap ? "+" : ""}`;
 
 /** An exercise name mid-sentence, keeping proper names capitalized. */
 export const midSentence = (name: string) => (name.startsWith("Romanian") ? name : name.toLowerCase());
 
-const Cell = ({ flex, right, children }: { flex: number; right?: boolean; children: ReactNode }) => (
-	<View style={{ flex, minWidth: 0, alignItems: right ? "flex-end" : "flex-start" }}>{children}</View>
+/** The plan, but only when it says something the result doesn't. */
+const offPlan = (s: SetLog) => {
+	const weight = s.kind === "main" && s.weight !== s.planWeight;
+	const reps = s.reps < s.planReps || (!s.amrap && s.reps > s.planRepsMax);
+	return weight || reps ? `Plan was ${load(s.kind === "main" ? s.planWeight : s.weight, repsPlan(s))}` : null;
+};
+const SetRow = ({ s, onPick }: { s: SetLog; onPick: (id: string) => void }) => (
+	<Pressable
+		role="button"
+		aria-label={`Set ${s.idx + 1}, ${s.status === "done" ? load(s.weight, s.reps) : s.status === "skipped" ? "skipped" : "to do"}. Edit`}
+		disabled={s.status === "pending"}
+		onPress={() => onPick(s.id)}
+		className="min-h-12 flex-row items-center gap-3 py-1.5 active:opacity-60"
+	>
+		<T soft className="w-5">
+			{s.idx + 1}
+		</T>
+		<View className="min-w-0 flex-1">
+			<T as="strong" soft={s.status !== "done"}>
+				{s.status === "done" ? load(s.weight, s.reps) : s.status === "skipped" ? "Skipped" : "To do"}
+			</T>
+			{s.status === "done" && offPlan(s) ? (
+				<T as="small" soft>
+					{offPlan(s)}
+				</T>
+			) : null}
+		</View>
+		{s.restedSec === null ? null : (
+			<T as="small" soft>
+				{`${clock(s.restedSec)} rest`}
+			</T>
+		)}
+		{s.status === "pending" ? null : <Icon as={Pencil} className="text-muted-foreground size-4" />}
+	</Pressable>
 );
-
-/** What was planned and what you did, set by set. Tap one to fix it. */
-export const SetTable = ({ sets, onPick }: { sets: SetLog[]; onPick: (id: string) => void }) => (
-	<View>
-		{sets.map((s) => (
-			<Pressable
-				key={s.id}
-				role="button"
-				aria-label={`Set ${s.idx + 1}, ${s.status === "done" ? load(s.weight, s.reps) : s.status === "skipped" ? "skipped" : "to do"}. Edit`}
-				disabled={s.status === "pending"}
-				onPress={() => onPick(s.id)}
-				style={{ flexDirection: "row", alignItems: "center", minHeight: height.row }}
-			>
-				<Cell flex={5}>
-					{s.status === "done" ? (
-						<T as="figure">{load(s.weight, s.reps)}</T>
-					) : (
-						<T soft>{s.status === "skipped" ? "Skipped" : "To do"}</T>
-					)}
-				</Cell>
-				<Cell flex={5}>
-					<T as="small" soft>{`Plan ${planned(s)}`}</T>
-				</Cell>
-				<Cell flex={4} right>
-					<T as="small" soft>
-						{s.restedSec === null ? "" : `Rest ${clock(s.restedSec)}`}
-					</T>
-				</Cell>
-			</Pressable>
-		))}
-	</View>
-);
-/** Every set of a workout, by exercise. Tap one to fix it. */
+/** One exercise's results. Skipped sets fold into one line, since there's nothing to read in them. */
+export function ExerciseLog({ exercise, onPick }: { exercise: Exercise; onPick: (id: string) => void }) {
+	const [all, setAll] = useState(false);
+	const done = exercise.sets.filter((s) => s.status === "done");
+	const skipped = exercise.sets.filter((s) => s.status === "skipped").length;
+	const rows = all ? exercise.sets : exercise.sets.filter((s) => s.status !== "skipped");
+	return (
+		<Panel
+			title={exercise.name}
+			side={<Tag>{done.length ? `${done.length} of ${exercise.sets.length} sets` : "Skipped"}</Tag>}
+		>
+			{rows.length ? (
+				<List>
+					{rows.map((s) => (
+						<SetRow key={s.id} s={s} onPick={onPick} />
+					))}
+				</List>
+			) : null}
+			{skipped && !all ? (
+				<Row>
+					<Button hug kind="quiet" icon={ChevronDown} label={`Show ${skipped} skipped`} onPress={() => setAll(true)} />
+				</Row>
+			) : null}
+		</Panel>
+	);
+}
+/** Every exercise of a workout. Tap a set to fix it. */
 export function SessionLog({ sessionId }: { sessionId: string }) {
 	const d = useData();
 	const [editing, setEditing] = useState<string | null>(null);
 	return (
-		<Stack gap="l">
+		<>
 			{exercisesOf(d, sessionId).map((e) => (
-				<Stack key={e.ex}>
-					<T as="heading">{e.name}</T>
-					<SetTable sets={e.sets} onPick={setEditing} />
-				</Stack>
+				<ExerciseLog key={e.ex} exercise={e} onPick={setEditing} />
 			))}
 			{editing ? <EditSet id={editing} onClose={() => setEditing(null)} /> : null}
-		</Stack>
+		</>
 	);
 }
 
@@ -81,89 +108,60 @@ export const LiftTabs = ({
 	current: number;
 	onPick: (ex: number) => void;
 }) => (
-	<View>
+	<View className="mb-2 h-11">
 		<ScrollView
 			horizontal
 			showsHorizontalScrollIndicator={false}
-			contentContainerStyle={{ gap: space.l, paddingHorizontal: space.m }}
+			className="flex-none"
+			contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 16 }}
 		>
-			{exercises.map((e) => {
-				const on = e.ex === current;
-				return (
-					<Pressable
-						key={e.ex}
-						role="tab"
-						aria-selected={on}
-						aria-label={e.name}
-						onPress={() => onPick(e.ex)}
-						style={{
-							minHeight: 52,
-							flexDirection: "row",
-							alignItems: "center",
-							gap: 6,
-							borderBottomWidth: 3,
-							borderColor: on ? color.ink : "transparent",
-						}}
-					>
-						<T as="strong" tint={on ? color.ink : color.soft}>
-							{e.name}
-						</T>
-						<T as="small" soft>{`${e.sets.filter((s) => s.status !== "pending").length}/${e.sets.length}`}</T>
-					</Pressable>
-				);
-			})}
+			<Tabs value={String(current)} onValueChange={(v) => onPick(Number(v))} className="grow">
+				<TabsList className="mr-0 h-11 w-full">
+					{exercises.map((e) => (
+						<TabsTrigger key={e.ex} value={String(e.ex)} aria-label={e.name} className="h-full grow px-3">
+							<Text>{e.name}</Text>
+							<Text className="text-muted-foreground text-xs tabular-nums">
+								{`${e.sets.filter((s) => s.status !== "pending").length}/${e.sets.length}`}
+							</Text>
+						</TabsTrigger>
+					))}
+				</TabsList>
+			</Tabs>
 		</ScrollView>
 	</View>
 );
 
 /** One number, as big as the screen allows, with what it means beside it. */
-export const Hero = ({
-	value,
-	unit,
-	label,
-	children,
-}: {
-	value: string;
-	unit: string;
-	label?: string;
-	children?: ReactNode;
-}) => (
-	<View>
-		<View
-			role={label ? "heading" : "timer"}
-			aria-label={label}
-			style={{ flexDirection: "row", alignItems: "baseline", gap: space.s }}
-		>
-			<T
-				as={value.length > 5 ? "title" : value.length > 3 && !value.includes(":") ? "heroLong" : "hero"}
-				lines={1}
-				plain
-			>
+export function Hero({ value, unit, label }: { value: string; unit: string; label?: string }) {
+	const short = useWindowDimensions().height < 700;
+	const size =
+		value.length > 5
+			? "title"
+			: short
+				? "heroShort"
+				: value.length > 4 || (value.length > 3 && !value.includes(":"))
+					? "heroLong"
+					: "hero";
+	return (
+		<View role={label ? "heading" : "timer"} aria-label={label} className="flex-row items-baseline gap-1">
+			<T as={size} lines={1} plain>
 				{value}
 			</T>
 			<T as="heading" soft plain>
 				{unit}
 			</T>
 		</View>
-		{children}
-	</View>
-);
-export const RestTimer = ({ left, total, children }: { left: number; total: number; children: ReactNode }) => (
-	<View style={{ gap: space.s }}>
-		<Hero value={clock(Math.ceil(left))} unit="rest" />
-		<Row gap="m">
-			<View style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: color.raised }}>
-				<View
-					style={{
-						height: 6,
-						borderRadius: 3,
-						backgroundColor: color.ink,
-						width: `${Math.min(100, (left / total) * 100)}%`,
-					}}
-				/>
-			</View>
-			{children}
-		</Row>
+	);
+}
+/** Counts down, then keeps counting up until you start the next set. */
+export const RestTimer = ({ left, over, total }: { left: number; over: number; total: number }) => (
+	<View className="gap-2">
+		<Hero value={left > 0 ? clock(Math.ceil(left)) : `+${clock(over)}`} unit={left > 0 ? "rest" : "over"} />
+		<Progress
+			value={Math.min(100, (left / total) * 100)}
+			className="bg-secondary h-1.5"
+			indicatorClassName="bg-primary"
+		/>
 	</View>
 );
 
@@ -173,19 +171,36 @@ export interface Bar {
 	pct?: number;
 	weight: number;
 	reps: string | number;
-	/** Rest taken, once there is some. */
-	rest?: string;
 	state?: "done" | "skipped" | "now" | "todo";
 	label: string;
 	onPress?: () => void;
 }
 const FLOOR = 0.35;
 const RAMP = Array.from({ length: 12 }, (_, i) => heat(1 - (i / 11) * (1 - FLOOR))) as [string, string, ...string[]];
+const EASE = { duration: 420, easing: Easing.out(Easing.cubic) };
+
+/** Grows to its height, and lights up once the set is done. */
+function Column({ h, lit, delay, children }: { h: number; lit: number; delay: number; children: ReactNode }) {
+	const height = useSharedValue(0);
+	const opacity = useSharedValue(lit);
+	useEffect(() => {
+		height.set(withDelay(delay, withTiming(h, EASE)));
+		opacity.set(withTiming(lit, EASE));
+	}, [h, lit, delay, height, opacity]);
+	const style = useAnimatedStyle(() => ({ height: height.get(), opacity: opacity.get() }));
+	return (
+		<Animated.View
+			style={[{ borderRadius: 6, overflow: "hidden", justifyContent: "flex-end", backgroundColor: "#4a3f60" }, style]}
+		>
+			{children}
+		</Animated.View>
+	);
+}
 /** The session as heat: a bar's height and color both show how close the set is to your max. */
 export const HeatBars = ({ bars, tall }: { bars: Bar[]; tall: number }) => (
-	<View style={{ flexDirection: "row", alignItems: "flex-end", gap: 6 }}>
-		{bars.map((b) => {
-			const h = b.pct === undefined ? tall * 0.5 : Math.max(10, ((b.pct - FLOOR) / (1 - FLOOR)) * tall);
+	<View className="flex-row gap-1.5">
+		{bars.map((b, i) => {
+			const h = b.pct === undefined ? tall : Math.max(8, ((b.pct - FLOOR) / (1 - FLOOR)) * tall);
 			const quiet = b.state === "todo" || b.state === "skipped";
 			return (
 				<Pressable
@@ -194,60 +209,40 @@ export const HeatBars = ({ bars, tall }: { bars: Bar[]; tall: number }) => (
 					aria-label={b.label}
 					disabled={!b.onPress}
 					onPress={b.onPress}
-					style={{ flex: 1, minWidth: 0 }}
+					className="min-w-0 flex-1 active:opacity-60"
 				>
-					<View
-						style={{
-							height: h,
-							borderRadius: 10,
-							overflow: "hidden",
-							justifyContent: "flex-end",
-							opacity: quiet ? 0.38 : 1,
-							backgroundColor: color.track,
-						}}
-					>
-						{/* Every bar is a window onto the same scale, so equal heights always match in color. */}
-						{b.pct === undefined || b.state === "skipped" ? null : (
-							<LinearGradient colors={RAMP} style={{ height: tall }} />
-						)}
+					<View style={{ height: tall, justifyContent: "flex-end" }}>
+						<Column h={h} lit={quiet ? 0.32 : 1} delay={i * 35}>
+							{/* Every bar is a window onto the same scale, so equal heights always match in color. */}
+							{b.pct === undefined || b.state === "skipped" ? null : (
+								<LinearGradient colors={RAMP} style={{ height: tall }} />
+							)}
+						</Column>
 					</View>
-					<View
-						style={{
-							height: 4,
-							marginVertical: 6,
-							borderRadius: 2,
-							backgroundColor: b.state === "now" ? color.ink : "transparent",
-						}}
-					/>
-					<T as="figure" center lines={1} tint={quiet ? color.soft : color.ink}>
+					<View className={cn("my-1.5 h-[3px] rounded-full", b.state === "now" && "bg-primary")} />
+					<T as="strong" center lines={1} soft={quiet} className="font-semibold">
 						{b.weight || "BW"}
 					</T>
 					<T as="small" center soft lines={1}>
 						{b.state === "skipped" ? "Skip" : `× ${b.reps}`}
 					</T>
-					{bars.every((x) => !x.rest) ? null : (
-						<T as="small" center soft lines={1}>
-							{b.rest || "\u00a0"}
-						</T>
-					)}
 				</Pressable>
 			);
 		})}
 	</View>
 );
-
 /** A workout's main sets at a glance, for lists. Sets that weren't done leave a gap. */
 export const HeatStrip = ({ pcts }: { pcts: (number | null)[] }) => (
-	<View aria-hidden style={{ flexDirection: "row", alignItems: "flex-end", gap: 3, height: 40 }}>
+	<View aria-hidden className="h-9 flex-row items-end gap-[3px]">
 		{pcts.map((p, i) => (
 			<View
 				key={i}
-				style={{
-					width: 9,
-					borderRadius: 3,
-					height: p === null ? 3 : Math.max(5, ((p - FLOOR) / (1 - FLOOR)) * 40),
-					backgroundColor: p === null ? color.raised : heat(p),
-				}}
+				className="bg-secondary w-[7px] rounded-[2px]"
+				style={
+					p === null
+						? { height: 3 }
+						: { height: Math.max(5, ((p - FLOOR) / (1 - FLOOR)) * 36), backgroundColor: heat(p) }
+				}
 			/>
 		))}
 	</View>
@@ -271,11 +266,11 @@ export const CycleTable = ({
 	disabled: boolean;
 	onPick: (at: Spot) => void;
 }) => (
-	<View style={{ gap: 6 }}>
-		<View style={{ flexDirection: "row", gap: 6 }}>
-			<View style={{ width: 66 }} />
+	<View className="gap-1.5">
+		<View className="flex-row gap-1.5">
+			<View className="w-[58px]" />
 			{cycle.program.days.map((x) => (
-				<View key={x.lift} style={{ flex: 1, minWidth: 0 }}>
+				<View key={x.lift} className="min-w-0 flex-1">
 					<T as="small" center soft lines={1}>
 						{SHORT[x.lift]}
 					</T>
@@ -283,8 +278,8 @@ export const CycleTable = ({
 			))}
 		</View>
 		{cycle.program.rounds.map((r, round) => (
-			<View key={r.name} style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-				<View style={{ width: 66 }}>
+			<View key={r.name} className="flex-row items-center gap-1.5">
+				<View className="w-[58px]">
 					<T as="small">{`Round ${round + 1}`}</T>
 					<T as="small" soft>
 						{roundGoal(r.sets).short}
@@ -301,21 +296,18 @@ export const CycleTable = ({
 							aria-label={`Round ${round + 1}, ${x.name}, ${s === "done" ? "done" : s === "passed" ? "skipped" : "to do"}`}
 							disabled={disabled}
 							onPress={() => onPick({ round, day })}
-							style={{
-								flex: 1,
-								minWidth: 0,
-								height: height.control,
-								borderRadius: 10,
-								alignItems: "center",
-								justifyContent: "center",
-								borderWidth: here ? 3 : 2,
-								borderColor: here ? color.ink : s === "passed" ? color.fill : heat(pct),
-								backgroundColor: s === "done" ? heat(pct) : "transparent",
-							}}
+							className={cn(
+								"bg-muted h-11 min-w-0 flex-1 items-center justify-center rounded-md border-2 border-transparent active:opacity-60",
+								here && "border-primary",
+							)}
+							style={s === "done" ? { backgroundColor: heat(pct) } : undefined}
 						>
-							<T as="figure" lines={1} tint={s === "done" ? onHeat(pct) : s === "passed" ? color.soft : color.ink}>
+							<Text
+								className={cn("text-[15px] font-semibold tabular-nums", s === "passed" && "text-muted-foreground")}
+								style={s === "done" ? { color: onHeat(pct) } : undefined}
+							>
 								{s === "passed" ? "–" : weight}
-							</T>
+							</Text>
 						</Pressable>
 					);
 				})}

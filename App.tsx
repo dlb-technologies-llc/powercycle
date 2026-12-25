@@ -1,11 +1,15 @@
-import { EncodeSans_500Medium } from "@expo-google-fonts/encode-sans/500Medium";
-import { EncodeSans_600SemiBold } from "@expo-google-fonts/encode-sans/600SemiBold";
-import { EncodeSansExpanded_700Bold } from "@expo-google-fonts/encode-sans-expanded/700Bold";
+import { Geist_400Regular } from "@expo-google-fonts/geist/400Regular";
+import { Geist_500Medium } from "@expo-google-fonts/geist/500Medium";
+import { Geist_600SemiBold } from "@expo-google-fonts/geist/600SemiBold";
+import { Geist_700Bold } from "@expo-google-fonts/geist/700Bold";
+import { PortalHost } from "@rn-primitives/portal";
 import { useFonts } from "expo-font";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect, useState } from "react";
 import { AppState, BackHandler, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { Uniwind } from "uniwind";
+import "./src/global.css";
 import { closeStale } from "./src/engine/actions";
 import { activeCycle, activeSession } from "./src/engine/query";
 import { setUpRestAlert } from "./src/rest-alert";
@@ -16,8 +20,8 @@ import { Setup } from "./src/screens/Setup";
 import { Workout } from "./src/screens/Workout";
 import { act, dismissError, getData, open, useData, useError } from "./src/store";
 import { ErrorBanner, Screen as Page, T } from "./src/ui/core";
-import { color } from "./src/ui/theme";
 
+Uniwind.setTheme("dark");
 SplashScreen.preventAutoHideAsync();
 let failure: string | null = null;
 try {
@@ -30,7 +34,7 @@ setUpRestAlert().catch((e) => console.warn("Rest alert setup:", e));
 type Screen = "home" | "workout" | "history" | "settings" | "setup";
 
 export default function App() {
-	const [ready, fontError] = useFonts({ EncodeSans_500Medium, EncodeSans_600SemiBold, EncodeSansExpanded_700Bold });
+	const [ready, fontError] = useFonts({ Geist_400Regular, Geist_500Medium, Geist_600SemiBold, Geist_700Bold });
 	const show = ready || !!fontError;
 	useEffect(() => {
 		if (show) SplashScreen.hideAsync();
@@ -38,9 +42,10 @@ export default function App() {
 	if (!show) return null;
 	return (
 		<SafeAreaProvider>
-			<View style={{ flex: 1, backgroundColor: color.page }}>
-				<View style={{ flex: 1, width: "100%", maxWidth: 520, alignSelf: "center" }}>
+			<View className="bg-background flex-1">
+				<View className="w-full max-w-[520px] flex-1 self-center">
 					{failure ? <Failed why={failure} /> : <Main />}
+					<PortalHost />
 				</View>
 			</View>
 		</SafeAreaProvider>

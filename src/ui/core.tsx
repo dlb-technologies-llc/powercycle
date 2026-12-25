@@ -1,142 +1,244 @@
 import { StatusBar } from "expo-status-bar";
-import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from "react";
-import { Keyboard, Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { ChevronRight, type LucideIcon, Minus, Plus } from "lucide-react-native";
+import { Children, type ComponentRef, type ReactNode, useEffect, useRef, useState } from "react";
+import { Keyboard, Pressable, ScrollView, TextInput, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { color, heat, height, onHeat, radius, space, type TypeName, type } from "./theme";
+import { Badge } from "@/components/ui/badge";
+import { Button as UiButton } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Icon } from "@/components/ui/icon";
+import { Input } from "@/components/ui/input";
+import { Separator } from "@/components/ui/separator";
+import { Text } from "@/components/ui/text";
+import { cn } from "@/lib/utils";
+import { heat, onHeat } from "./theme";
 
 // Text and spacing
 
+const TEXT = {
+	hero: "text-[92px] leading-[96px] tracking-[-5px] pr-2 font-semibold",
+	heroLong: "text-[64px] leading-[96px] tracking-[-3px] pr-1.5 font-semibold",
+	heroShort: "text-[56px] leading-[60px] tracking-[-2.5px] pr-1.5 font-semibold",
+	title: "text-[30px] leading-[36px] tracking-[-0.9px] font-semibold",
+	load: "text-[26px] leading-[32px] tracking-[-0.7px] font-semibold",
+	heading: "text-[17px] leading-[24px] tracking-[-0.2px] font-semibold",
+	strong: "text-[15px] leading-[22px] font-medium",
+	body: "text-[15px] leading-[22px]",
+	small: "text-[13px] leading-[18px]",
+};
+export type TextKind = keyof typeof TEXT;
 type TProps = {
 	children: ReactNode;
-	as?: TypeName;
+	as?: TextKind;
 	soft?: boolean;
 	center?: boolean;
 	lines?: number;
-	tint?: string /** Looks like a heading, but isn't one to a screen reader. */;
+	/** Looks like a heading, but isn't one to a screen reader. */
 	plain?: boolean;
+	className?: string;
 };
-export const T = ({ children, as = "body", soft, center, lines, tint, plain }: TProps) => (
+export const T = ({ children, as = "body", soft, center, lines, plain, className }: TProps) => (
 	<Text
-		role={plain ? undefined : as === "heading" || as === "title" ? "heading" : undefined}
+		role={!plain && (as === "heading" || as === "title") ? "heading" : undefined}
 		numberOfLines={lines}
-		maxFontSizeMultiplier={type[as].fontSize > 24 || as === "figure" ? 1 : 1.3}
-		style={[
-			type[as],
-			{
-				color: tint ?? (soft ? color.soft : color.ink),
-				textAlign: center ? "center" : "left",
-				fontVariant: ["tabular-nums"],
-			},
-		]}
+		maxFontSizeMultiplier={as.startsWith("hero") || as === "title" || as === "load" ? 1 : 1.3}
+		className={cn(TEXT[as], "tabular-nums", soft && "text-muted-foreground", center && "text-center", className)}
 	>
 		{children}
 	</Text>
 );
 
-type Gap = keyof typeof space;
+const GAP = { xs: "gap-1", s: "gap-2", m: "gap-4", l: "gap-6" };
+type Gap = keyof typeof GAP;
 export const Stack = ({ children, gap = "s" }: { children: ReactNode; gap?: Gap }) => (
-	<View style={{ gap: space[gap] }}>{children}</View>
+	<View className={GAP[gap]}>{children}</View>
 );
 export const Row = ({ children, gap = "s" }: { children: ReactNode; gap?: Gap }) => (
-	<View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space[gap] }}>
+	<View className={cn("flex-row items-center justify-between", GAP[gap])}>{children}</View>
+);
+export const Fill = ({ children }: { children?: ReactNode }) => <View className="min-w-0 flex-1">{children}</View>;
+
+// Cards
+
+/** The block everything sits in: a title, a note, something on the right, then the content. */
+export const Panel = ({
+	title,
+	note,
+	side,
+	children,
+}: {
+	title?: string;
+	note?: string;
+	side?: ReactNode;
+	children?: ReactNode;
+}) => (
+	<Card className="gap-4 p-4">
+		{title ? (
+			<View className="flex-row items-start justify-between gap-3">
+				<View className="min-w-0 flex-1 gap-0.5">
+					<T as="heading">{title}</T>
+					{note ? (
+						<T as="small" soft>
+							{note}
+						</T>
+					) : null}
+				</View>
+				{side}
+			</View>
+		) : null}
 		{children}
+	</Card>
+);
+/** Rows with a line between them. */
+export const List = ({ children }: { children: ReactNode }) => (
+	<View>
+		{Children.toArray(children).map((x, i) => (
+			<View key={i}>
+				{i ? <Separator /> : null}
+				{x}
+			</View>
+		))}
 	</View>
 );
-export const Fill = ({ children }: { children?: ReactNode }) => (
-	<View style={{ flex: 1, minWidth: 0 }}>{children}</View>
+/** A small label. With `pct` it takes the color for that share of max. */
+export const Tag = ({ children, pct }: { children: string; pct?: number }) => (
+	<Badge
+		variant={pct === undefined ? "secondary" : "default"}
+		className="px-2.5 py-1"
+		style={pct === undefined ? undefined : { backgroundColor: heat(pct) }}
+	>
+		<Text className="tabular-nums" style={pct === undefined ? undefined : { color: onHeat(pct) }}>
+			{children}
+		</Text>
+	</Badge>
 );
-export const Section = ({ title, note, children }: { title: string; note?: string; children: ReactNode }) => (
-	<View style={{ gap: space.s }}>
-		<T as="heading">{title}</T>
-		{note ? <T soft>{note}</T> : null}
-		{children}
-	</View>
+/** Key numbers side by side. */
+export const Stats = ({ items }: { items: { label: string; value: string }[] }) => (
+	<Card className="flex-row gap-0 py-4">
+		{items.map((x, i) => (
+			<View key={x.label} className={cn("min-w-0 flex-1 gap-0.5 px-4", i > 0 && "border-border border-l")}>
+				<T as="load" lines={1}>
+					{x.value}
+				</T>
+				<T as="small" soft lines={1}>
+					{x.label}
+				</T>
+			</View>
+		))}
+	</Card>
 );
 
-// Buttons: one shape, two heights
+// Buttons
 
 type ButtonProps = {
 	label: string;
 	onPress: () => void;
+	icon?: LucideIcon;
 	/** What a screen reader says, when the label alone isn't enough. */
 	hint?: string;
 	/** Colors the button by how heavy the set is, as a share of max. */
 	pct?: number;
-	kind?: "action" | "control" | "selected" | "danger";
+	kind?: "action" | "control" | "selected" | "danger" | "quiet";
 	/** Hug the label instead of filling the row. */
 	hug?: boolean;
+	disabled?: boolean;
 };
-export function Button({ label, onPress, hint, kind = "control", hug, pct }: ButtonProps) {
-	const paper = pct === undefined ? color.ink : heat(pct);
-	const print = pct === undefined ? color.page : onHeat(pct);
-	const solid = kind === "action" || kind === "selected";
+const VARIANT = {
+	action: "default",
+	selected: "default",
+	control: "outline",
+	danger: "outline",
+	quiet: "ghost",
+} as const;
+export function Button({ label, onPress, icon, hint, kind = "control", hug, pct, disabled }: ButtonProps) {
+	const print = pct === undefined ? undefined : { color: onHeat(pct) };
 	return (
-		<Pressable
-			role="button"
+		<UiButton
+			variant={VARIANT[kind]}
+			size={kind === "action" ? "lg" : hug ? "sm" : "default"}
 			aria-label={hint ?? label}
 			aria-pressed={kind === "selected" ? true : undefined}
+			disabled={disabled}
 			onPress={onPress}
-			style={({ pressed }) => ({
-				minHeight: kind === "action" ? height.action : height.control,
-				borderRadius: radius,
-				paddingHorizontal: hug ? space.m : space.s,
-				flexGrow: hug ? 0 : 1,
-				flexBasis: hug ? "auto" : 0,
-				minWidth: 0,
-				alignItems: "center",
-				justifyContent: "center",
-				backgroundColor: solid ? paper : color.fill,
-				opacity: pressed ? 0.7 : 1,
-			})}
+			className={cn("active:scale-[0.98]", !hug && "min-w-0 flex-1 px-2")}
+			style={pct === undefined ? undefined : { backgroundColor: heat(pct) }}
 		>
-			<T
-				as={kind === "action" ? "heading" : "strong"}
-				center
-				lines={2}
-				tint={solid ? print : kind === "danger" ? color.danger : color.ink}
+			{icon ? (
+				<Icon as={icon} className={cn("size-[18px]", kind === "danger" && "text-destructive")} {...print} />
+			) : null}
+			<Text
+				numberOfLines={1}
+				className={cn(kind === "action" && "text-[17px] font-semibold", kind === "danger" && "text-destructive")}
+				style={print}
 			>
 				{label}
-			</T>
-		</Pressable>
+			</Text>
+		</UiButton>
 	);
 }
 /** A full-width button on its own line. */
 export const WideButton = (props: ButtonProps) => (
-	<View style={{ flexDirection: "row" }}>
+	<View className="flex-row">
 		<Button {...props} />
 	</View>
 );
+export const IconButton = ({ icon, label, onPress }: { icon: LucideIcon; label: string; onPress: () => void }) => (
+	<UiButton variant="ghost" size="icon" aria-label={label} onPress={onPress}>
+		<Icon as={icon} className="text-muted-foreground size-[22px]" />
+	</UiButton>
+);
 /** Destructive buttons ask once, in place. */
-export function Confirm({ label, sure, onPress }: { label: string; sure: string; onPress: () => void }) {
+export function Confirm({
+	label,
+	sure,
+	icon,
+	onPress,
+}: {
+	label: string;
+	sure: string;
+	icon?: LucideIcon;
+	onPress: () => void;
+}) {
 	const [asked, setAsked] = useState(false);
 	useEffect(() => {
 		if (!asked) return;
 		const t = setTimeout(() => setAsked(false), 4000);
 		return () => clearTimeout(t);
 	}, [asked]);
-	return <WideButton kind="danger" label={asked ? sure : label} onPress={() => (asked ? onPress() : setAsked(true))} />;
+	return (
+		<WideButton
+			kind="danger"
+			icon={icon}
+			label={asked ? sure : label}
+			onPress={() => (asked ? onPress() : setAsked(true))}
+		/>
+	);
 }
-/** Text you can press. */
-export const TextLink = ({
-	children,
-	label,
+/** A card you can open. */
+export const Expander = ({
+	head,
+	open,
 	onPress,
-	expanded,
+	children,
 }: {
-	children: ReactNode;
-	label?: string;
+	head: ReactNode;
+	open: boolean;
 	onPress: () => void;
-	expanded?: boolean;
+	children?: ReactNode;
 }) => (
-	<Pressable
-		role="button"
-		aria-label={label}
-		aria-expanded={expanded}
-		onPress={onPress}
-		style={{ minHeight: height.row, justifyContent: "center" }}
-	>
-		{children}
-	</Pressable>
+	<Card className="gap-4 p-0">
+		<Pressable
+			role="button"
+			aria-expanded={open}
+			onPress={onPress}
+			className="active:bg-muted flex-row items-center gap-3 rounded-xl p-4"
+		>
+			<View className="min-w-0 flex-1">{head}</View>
+			<Icon as={ChevronRight} className={cn("text-muted-foreground size-5", open && "rotate-90")} />
+		</Pressable>
+		{open ? <View className="gap-6 px-4 pb-4">{children}</View> : null}
+	</Card>
 );
 
 // Numbers
@@ -145,21 +247,14 @@ const parse = (t: string) => {
 	const n = Number(t.replace(",", "."));
 	return t.trim() !== "" && Number.isFinite(n) && n >= 0 && n < 10_000 ? n : null;
 };
-const Nudge = ({ plus, label, onPress }: { plus?: boolean; label: string; onPress: () => void }) => (
+const Nudge = ({ icon, label, onPress }: { icon: LucideIcon; label: string; onPress: () => void }) => (
 	<Pressable
 		role="button"
 		aria-label={label}
 		onPress={onPress}
-		style={({ pressed }) => ({
-			width: 44,
-			height: "100%",
-			alignItems: "center",
-			justifyContent: "center",
-			backgroundColor: pressed ? color.track : "transparent",
-		})}
+		className="active:bg-accent h-full w-11 items-center justify-center"
 	>
-		<View style={{ width: 14, height: 2, backgroundColor: color.ink }} />
-		{plus ? <View style={{ position: "absolute", width: 2, height: 14, backgroundColor: color.ink }} /> : null}
+		<Icon as={icon} className="text-muted-foreground size-[18px]" />
 	</Pressable>
 );
 type StepperProps = {
@@ -190,24 +285,19 @@ export function Stepper({ value, onChange, label, step, whole, min = 0 }: Steppe
 	};
 	return (
 		<View
-			style={{
-				flexDirection: "row",
-				height: height.control,
-				borderRadius: radius,
-				borderWidth: 2,
-				borderColor: draft === null ? color.raised : color.now,
-				backgroundColor: color.raised,
-				overflow: "hidden",
-			}}
+			className={cn(
+				"bg-background border-input h-12 flex-row overflow-hidden rounded-md border",
+				typing && "border-ring",
+			)}
 		>
-			<Nudge label={`Less ${label}`} onPress={() => nudge(-step)} />
+			<Nudge icon={Minus} label={`Less ${label}`} onPress={() => nudge(-step)} />
 			<TextInput
 				ref={input}
 				aria-label={label}
 				inputMode={whole ? "numeric" : "decimal"}
 				maxFontSizeMultiplier={1.1}
 				placeholder={String(value)}
-				placeholderTextColor={color.soft}
+				placeholderTextColor="#6f6483"
 				value={draft ?? String(value)}
 				onFocus={() => setDraft("")}
 				onBlur={() => setDraft(null)}
@@ -216,39 +306,16 @@ export function Stepper({ value, onChange, label, step, whole, min = 0 }: Steppe
 					const n = parse(t);
 					if (n !== null && n >= min) onChange(whole ? Math.round(n) : n);
 				}}
-				style={[
-					type.figure,
-					{ fontSize: 19 },
-					{
-						lineHeight: undefined,
-						flex: 1,
-						minWidth: 52,
-						padding: 0,
-						textAlign: "center",
-						textAlignVertical: "center",
-						color: color.ink,
-						fontVariant: ["tabular-nums"],
-					},
-				]}
+				className="text-foreground min-w-0 flex-1 p-0 text-center text-[18px] font-semibold tabular-nums outline-none"
 			/>
-			<Nudge plus label={`More ${label}`} onPress={() => nudge(step)} />
+			<Nudge icon={Plus} label={`More ${label}`} onPress={() => nudge(step)} />
 		</View>
 	);
 }
 /** A labelled number on one line. */
 export const NumberRow = ({ title, note, ...props }: StepperProps & { title: string; note?: string }) => (
-	<View
-		style={{
-			flexDirection: "row",
-			alignItems: "center",
-			gap: space.m,
-			minHeight: 64,
-			borderTopWidth: 1,
-			borderColor: color.line,
-			paddingVertical: space.s,
-		}}
-	>
-		<View style={{ flex: 1, minWidth: 0 }}>
+	<View className="flex-row items-center gap-4 py-3">
+		<View className="min-w-0 flex-1">
 			<T as="strong">{title}</T>
 			{note ? (
 				<T as="small" soft>
@@ -256,17 +323,15 @@ export const NumberRow = ({ title, note, ...props }: StepperProps & { title: str
 				</T>
 			) : null}
 		</View>
-		<View style={{ width: 160 }}>
+		<View className="w-[160px]">
 			<Stepper {...props} />
 		</View>
 	</View>
 );
-/** Two labelled numbers side by side. */
-export const NumberPair = ({ children }: { children: ReactNode }) => (
-	<View style={{ flexDirection: "row", gap: space.s }}>{children}</View>
-);
+/** Labelled numbers side by side. */
+export const NumberPair = ({ children }: { children: ReactNode }) => <View className="flex-row gap-3">{children}</View>;
 export const NumberField = ({ title, ...props }: StepperProps & { title: string }) => (
-	<View style={{ flex: 1, minWidth: 0, gap: space.xs }}>
+	<View className="min-w-0 flex-1 gap-1.5">
 		<T as="small" soft>
 			{title}
 		</T>
@@ -284,34 +349,20 @@ export const TextField = ({
 	value: string;
 	onChange: (t: string) => void;
 }) => (
-	<TextInput
+	<Input
 		aria-label={label}
 		placeholder={placeholder}
-		placeholderTextColor={color.soft}
 		value={value}
 		onChangeText={onChange}
 		maxLength={40}
-		style={[
-			type.body,
-			{
-				lineHeight: undefined,
-				flex: 1,
-				minWidth: 0,
-				height: height.control,
-				borderRadius: radius,
-				borderWidth: 1,
-				borderColor: color.track,
-				paddingHorizontal: space.m,
-				color: color.ink,
-			},
-		]}
+		className="h-10 flex-1"
 	/>
 );
 
 // Choices
 
-/** One thing you can pick. `many` means you can have several on at once. */
-export const Chip = ({
+/** One line you can pick. `many` means you can have several on at once. */
+export const Choice = ({
 	label,
 	detail,
 	on,
@@ -329,143 +380,124 @@ export const Chip = ({
 		aria-label={label}
 		aria-checked={on}
 		onPress={onPress}
-		style={({ pressed }) => ({
-			minHeight: height.control + 12,
-			justifyContent: "center",
-			paddingHorizontal: space.m,
-			borderRadius: radius,
-			backgroundColor: on ? color.ink : color.fill,
-			opacity: pressed ? 0.7 : 1,
-		})}
+		className="h-12 flex-row items-center gap-3 active:opacity-60"
 	>
-		<T as="strong" tint={on ? color.page : color.ink}>
+		<View
+			className={cn(
+				"border-input size-5 items-center justify-center border",
+				many ? "rounded-sm" : "rounded-full",
+				on && "bg-primary border-primary",
+			)}
+		>
+			{on ? <View className={cn("bg-primary-foreground size-2", many ? "rounded-[2px]" : "rounded-full")} /> : null}
+		</View>
+		<T as="strong" lines={1} soft={!on} className="flex-1">
 			{label}
 		</T>
 		{detail ? (
-			<T as="small" tint={on ? color.raised : color.soft}>
+			<T as={on ? "strong" : "body"} soft={!on}>
 				{detail}
 			</T>
 		) : null}
 	</Pressable>
 );
-export const Chips = ({ children }: { children: ReactNode }) => (
-	<View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.s }}>{children}</View>
-);
-/** A raised block for the thing you can change right now. */
-export const Panel = ({ children }: { children: ReactNode }) => (
-	<View style={{ backgroundColor: color.fill, borderRadius: radius + 6, padding: space.m, gap: 12 }}>{children}</View>
-);
 
 // Page structure
 
-export interface Action {
+export type Action = Omit<ButtonProps, "kind" | "hug">;
+export interface Tool {
+	icon: LucideIcon;
 	label: string;
-	hint?: string;
-	pct?: number;
 	onPress: () => void;
 }
-/** Every screen: content that scrolls, then one main action and up to three others in the same place. */
+/** Every screen: a header, content that scrolls, then one main action with any others below it. */
 export function Screen({
 	title,
 	note,
+	back,
+	tools = [],
 	top,
-	foot,
 	main,
 	others = [],
 	children,
 }: {
-	title?: string;
+	title: string;
 	note?: string;
+	back?: Tool;
+	tools?: Tool[];
 	top?: ReactNode;
-	foot?: ReactNode;
 	main?: Action;
 	others?: Action[];
 	children?: ReactNode;
 }) {
 	const inset = useSafeAreaInsets();
 	return (
-		<View
-			style={{ flex: 1, backgroundColor: color.page, paddingTop: inset.top, paddingBottom: inset.bottom + space.m }}
-		>
+		<View className="bg-background flex-1" style={{ paddingTop: inset.top, paddingBottom: inset.bottom }}>
 			<StatusBar style="light" />
+			<View className={cn("flex-row items-center gap-1 pt-3 pr-2 pb-3", back ? "pl-1" : "pl-4")}>
+				{back ? <IconButton {...back} /> : null}
+				<View className="min-w-0 flex-1">
+					<T as={back ? "heading" : "title"} lines={2}>
+						{title}
+					</T>
+					{note ? (
+						<T as={back ? "small" : "body"} soft>
+							{note}
+						</T>
+					) : null}
+				</View>
+				{tools.map((x) => (
+					<IconButton key={x.label} {...x} />
+				))}
+			</View>
 			{top}
 			<ScrollView
 				keyboardShouldPersistTaps="handled"
 				showsVerticalScrollIndicator={false}
-				style={{ flex: 1 }}
-				contentContainerStyle={{
-					flexGrow: 1,
-					gap: space.xl,
-					paddingHorizontal: space.m,
-					paddingTop: space.l,
-					paddingBottom: space.l,
-				}}
+				className="flex-1"
+				contentContainerStyle={{ flexGrow: 1, gap: 12, paddingHorizontal: 16, paddingTop: 4, paddingBottom: 16 }}
 			>
-				{title ? (
-					<View style={{ gap: space.xs }}>
-						<T as="title">{title}</T>
-						{note ? <T soft>{note}</T> : null}
-					</View>
-				) : null}
 				{children}
 			</ScrollView>
-			<View style={{ gap: space.s, paddingHorizontal: space.m, paddingTop: 12 }}>
-				{foot}
-				{main ? <WideButton kind="action" {...main} /> : null}
-				{others.length ? (
-					<View style={{ flexDirection: "row", gap: space.s }}>
-						{others.map((x) => (
-							<Button key={x.label} {...x} />
-						))}
-					</View>
-				) : null}
-			</View>
+			{main || others.length ? (
+				<View className="border-border bg-background gap-2 border-t px-4 pt-3 pb-4">
+					{main ? <WideButton kind="action" {...main} /> : null}
+					{others.length ? (
+						<View className="flex-row gap-2">
+							{others.map((x) => (
+								<Button key={x.label} {...x} />
+							))}
+						</View>
+					) : null}
+				</View>
+			) : null}
 		</View>
 	);
 }
-export const Sheet = ({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) => {
-	const inset = useSafeAreaInsets();
+export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+	// The web dialog shrinks to fit its content, so it needs a real width.
+	const width = Math.min(useWindowDimensions().width - 32, 420);
 	return (
-		<Modal transparent animationType="fade" onRequestClose={onClose}>
-			<View style={{ flex: 1, width: "100%", maxWidth: 520, alignSelf: "center" }}>
-				<Pressable aria-label="Close" onPress={onClose} style={{ flex: 1, backgroundColor: color.scrim }} />
-				<View
-					style={{
-						backgroundColor: color.fill,
-						borderTopLeftRadius: 24,
-						borderTopRightRadius: 24,
-						padding: space.l,
-						paddingBottom: inset.bottom + space.l,
-						gap: space.m,
-					}}
-				>
-					<T as="heading">{title}</T>
-					{children}
-				</View>
-			</View>
-		</Modal>
+		<Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
+			<DialogContent className="gap-4 rounded-xl p-5" style={{ width }}>
+				<DialogHeader>
+					<DialogTitle className="text-left">{title}</DialogTitle>
+				</DialogHeader>
+				{children}
+			</DialogContent>
+		</Dialog>
 	);
-};
+}
 export const Notice = ({ children }: { children: ReactNode }) => (
-	<View role="status" style={{ backgroundColor: color.raised, borderRadius: radius, padding: space.m }}>
-		<T>{children}</T>
+	<View role="status">
+		<Card className="bg-secondary p-4">
+			<T>{children}</T>
+		</Card>
 	</View>
 );
 export const ErrorBanner = ({ children, onPress }: { children: ReactNode; onPress: () => void }) => (
-	<Pressable
-		role="alert"
-		onPress={onPress}
-		style={{
-			position: "absolute",
-			left: space.m,
-			right: space.m,
-			top: space.xl,
-			padding: space.m,
-			borderRadius: radius,
-			backgroundColor: color.danger,
-		}}
-	>
-		<T as="strong" tint={color.page}>
+	<Pressable role="alert" onPress={onPress} className="bg-destructive absolute top-12 right-4 left-4 rounded-lg p-4">
+		<T as="strong" className="text-primary-foreground">
 			{children}
 		</T>
 	</Pressable>
