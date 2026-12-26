@@ -122,6 +122,7 @@ export const dismissError = () => {
 	emit();
 };
 export const getData = () => data;
+export const getProfile = () => profile;
 export const useData = () => useSyncExternalStore(subscribe, getData, getData);
 export const useProfile = () =>
 	useSyncExternalStore(

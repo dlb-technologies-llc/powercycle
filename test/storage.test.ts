@@ -1,6 +1,7 @@
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import * as a from "../src/engine/actions";
+import { saveCardio } from "../src/engine/cardio";
 import { activeSession, currentSet } from "../src/engine/query";
 import { emptyData } from "../src/engine/types";
 import { addPoints, pauseWalk, startWalk } from "../src/engine/walk";
@@ -35,6 +36,8 @@ test("everything survives a restart, including changes, deletes and undo", () =>
 	const set = currentSet(d, session) ?? expect.unreachable();
 	const before = d;
 	step(a.completeSet(a.editSet(d, set.id, { weight: 62.5, reps: 9 }, T), set.id, T));
+	const ride = { id: "r", kind: "ride", title: "Ride", startedAt: T, endedAt: T + 9, meters: null } as const;
+	step(saveCardio(d, [{ ...ride, calories: 200, heartRate: null, updatedAt: T }]));
 	step(startWalk(d, T));
 	step(addPoints(d, [{ lat: 40.78, lon: -73.96, at: T, accuracy: 5, speed: 1 }]));
 	step(addPoints(d, [{ lat: 40.7802, lon: -73.96, at: T + 20_000, accuracy: 5, speed: 1 }]));

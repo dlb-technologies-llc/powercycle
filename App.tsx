@@ -12,6 +12,7 @@ import { Uniwind } from "uniwind";
 import "./src/global.css";
 import { activeCycle, activeSession } from "./src/engine/query";
 import { activeWalk } from "./src/engine/walk";
+import { refreshCardio } from "./src/health";
 import { usePlan } from "./src/plan";
 import { setUpRestAlert } from "./src/rest-alert";
 import { Exercises } from "./src/screens/Exercises";
@@ -99,8 +100,12 @@ function Main() {
 		return () => back.remove();
 	}, [screen]);
 	useEffect(() => {
+		const refresh = () => refreshCardio().catch((e) => console.warn("Peloton:", e));
+		refresh();
 		const sub = AppState.addEventListener("change", (state) => {
-			if (state === "active") act(tidy);
+			if (state !== "active") return;
+			act(tidy);
+			refresh();
 		});
 		return () => sub.remove();
 	}, []);

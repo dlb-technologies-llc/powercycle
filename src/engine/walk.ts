@@ -157,6 +157,12 @@ export function finishWalk(d: Data, now: number): Data {
 	if (w.meters < 20) return deleteWalk(d, w.id);
 	return put(d, { ...w, pausedAt: null, endedAt: w.pausedAt ?? now, updatedAt: now });
 }
+/** Finished by accident: carry on. The gap counts as a pause. */
+export function reopenWalk(d: Data, id: string, now: number): Data {
+	const w = d.walks[id];
+	if (!w || w.endedAt === null || activeWalk(d)) return d;
+	return put(d, { ...w, endedAt: null, pausedMs: w.pausedMs + (now - w.endedAt), last: null, updatedAt: now });
+}
 export function deleteWalk(d: Data, id: string): Data {
 	const { [id]: _, ...walks } = d.walks;
 	return { ...d, walks };

@@ -1,11 +1,12 @@
 import { ArrowLeft, Trash2 } from "lucide-react-native";
 import { useState } from "react";
 import { deleteSession } from "../engine/actions";
+import { CARDIO_NAME, hideCardio, shownCardio } from "../engine/cardio";
 import { isTest, maxFrom, setsOf, topSet } from "../engine/query";
-import type { Data, Session, Walk } from "../engine/types";
-import { clock, deleteWalk, distance, walkMs } from "../engine/walk";
+import type { Cardio, Data, Session, Walk } from "../engine/types";
+import { clock, deleteWalk, distance, metersIn, walkMs, walkUnit } from "../engine/walk";
 import { act, clearUndo, useData } from "../store";
-import { Confirm, Expander, Fill, Row, Screen, T, WideButton } from "../ui/core";
+import { Confirm, Expander, Fill, Row, Screen, Stats, T, WideButton } from "../ui/core";
 import { HeatStrip, SessionLog } from "../ui/log";
 import { WalkLog } from "../ui/walk";
 
@@ -63,6 +64,47 @@ function WalkEntry({ walk, open, onPress }: { walk: Walk; open: boolean; onPress
 	);
 }
 
+function CardioEntry({ entry: x, open, onPress }: { entry: Cardio; open: boolean; onPress: () => void }) {
+	const unit = walkUnit(useData().settings.unit);
+	const far = x.meters === null ? null : (x.meters / metersIn(unit)).toFixed(2);
+	const time = clock(x.endedAt - x.startedAt);
+	return (
+		<Expander
+			open={open}
+			onPress={onPress}
+			head={
+				<Fill>
+					<Row>
+						<T as="strong">{CARDIO_NAME[x.kind]}</T>
+						<T as="small" soft>
+							{day(x.startedAt)}
+						</T>
+					</Row>
+					<T as="small" soft lines={1}>
+						{`Peloton, ${far ? `${far} ${unit} in ` : ""}${time}`}
+					</T>
+				</Fill>
+			}
+		>
+			{x.title ? <T>{x.title}</T> : null}
+			<Stats
+				items={[
+					{ label: "Time", value: time },
+					...(far ? [{ label: unit === "mi" ? "Miles" : "Km", value: far }] : []),
+					...(x.calories ? [{ label: "Calories", value: String(x.calories) }] : []),
+					...(x.heartRate ? [{ label: "Avg heart rate", value: String(x.heartRate) }] : []),
+				]}
+			/>
+			<Confirm
+				icon={Trash2}
+				label="Remove from history"
+				sure="Tap again to remove it"
+				onPress={() => act((d, now) => hideCardio(d, x.id, now))}
+			/>
+		</Expander>
+	);
+}
+
 export function History({ onBack }: { onBack: () => void }) {
 	const d = useData();
 	const [open, setOpen] = useState<string | null>(null);
@@ -70,11 +112,21 @@ export function History({ onBack }: { onBack: () => void }) {
 	const past = [
 		...Object.values(d.sessions).filter((s) => s.endedAt !== null && !s.passed),
 		...Object.values(d.walks).filter((w) => w.endedAt !== null),
+		...shownCardio(d),
 	].sort((x, y) => y.startedAt - x.startedAt);
 	return (
 		<Screen title="History" back={{ icon: ArrowLeft, label: "Back", onPress: onBack }}>
 			{past.length ? null : <T>Finished workouts and walks show up here. Tap any set to fix it.</T>}
 			{past.slice(0, limit).map((s) => {
+				if ("kind" in s)
+					return (
+						<CardioEntry
+							key={s.id}
+							entry={s}
+							open={open === s.id}
+							onPress={() => setOpen(open === s.id ? null : s.id)}
+						/>
+					);
 				if ("route" in s)
 					return (
 						<WalkEntry key={s.id} walk={s} open={open === s.id} onPress={() => setOpen(open === s.id ? null : s.id)} />

@@ -1,5 +1,6 @@
 import {
 	ArrowLeft,
+	Bike,
 	Download,
 	FlagTriangleRight,
 	FlaskConical,
@@ -16,6 +17,7 @@ import { endCycle } from "../engine/actions";
 import { activeCycle } from "../engine/query";
 import { sampleData } from "../engine/sample";
 import { type Data, emptyData } from "../engine/types";
+import { canConnect, connectCardio } from "../health";
 import { act, clearUndo, switchProfile, useData, useProfile } from "../store";
 import { Confirm, Notice, Panel, Screen, WideButton } from "../ui/core";
 import { checkForUpdate, restart, useUpdateReady, versionNote } from "../updates";
@@ -34,6 +36,20 @@ export function Settings({ onBack, onEnded }: { onBack: () => void; onEnded: () 
 			);
 		} catch {
 			setUpdate("Couldn't check for updates. Try again when you're online.");
+		}
+	};
+	const [peloton, setPeloton] = useState<string | null>(null);
+	const connect = async () => {
+		setPeloton("Checking…");
+		try {
+			const n = await connectCardio();
+			setPeloton(
+				n
+					? `${n} ${n === 1 ? "workout" : "workouts"} from the last 30 days. New ones come in when you open the app.`
+					: "Connected, but Peloton hasn't shared anything yet. In the Peloton app, go to Profile, More, Connected Apps & Devices, and turn on Health Connect.",
+			);
+		} catch (e) {
+			setPeloton(e instanceof Error ? e.message : String(e));
 		}
 	};
 	const [message, setMessage] = useState<string | null>(null);
@@ -83,6 +99,14 @@ export function Settings({ onBack, onEnded }: { onBack: () => void; onEnded: () 
 					)}
 				</Panel>
 			)}
+			{canConnect && profile === "mine" ? (
+				<Panel
+					title="Peloton"
+					note={peloton ?? "Puts your rides, walks and runs in your history. Walks count toward your miles."}
+				>
+					<WideButton icon={Bike} label="Get Peloton workouts" onPress={() => void connect()} />
+				</Panel>
+			) : null}
 			{profile === "mine" ? (
 				<Panel title="Test profile" note="Try things on sample data. Your own training isn't touched.">
 					<WideButton icon={FlaskConical} label="Open the test profile" onPress={() => switchProfile("test")} />

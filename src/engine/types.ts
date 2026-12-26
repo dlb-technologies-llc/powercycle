@@ -104,6 +104,20 @@ const Walk = z.object({
 	last: z.object({ lat: z.number(), lon: z.number(), at: z.number() }).nullable(),
 	updatedAt: z.number(),
 });
+const Cardio = z.object({
+	/** Health Connect's own id, so the same workout never comes in twice. */
+	id: z.string(),
+	kind: z.enum(["ride", "walk", "run", "row"]),
+	title: z.string(),
+	startedAt: z.number(),
+	endedAt: z.number(),
+	meters: z.number().nullable(),
+	calories: z.number().nullable(),
+	heartRate: z.number().nullable(),
+	/** You removed it. Kept, so it isn't brought in again. */
+	hidden: z.boolean(),
+	updatedAt: z.number(),
+});
 const Settings = z.object({
 	unit: Unit,
 	bar: z.number().min(0),
@@ -120,6 +134,7 @@ export const Data = z.object({
 	sessions: z.record(z.string(), Session),
 	sets: z.record(z.string(), SetLog),
 	walks: z.record(z.string(), Walk).default({}),
+	cardio: z.record(z.string(), Cardio).default({}),
 });
 
 export type Unit = z.infer<typeof Unit>;
@@ -131,6 +146,7 @@ export type Cycle = z.infer<typeof Cycle>;
 export type Session = z.infer<typeof Session>;
 export type SetLog = z.infer<typeof SetLog>;
 export type Walk = z.infer<typeof Walk>;
+export type Cardio = z.infer<typeof Cardio>;
 export type Settings = z.infer<typeof Settings>;
 export type Rest = z.infer<typeof Rest>;
 export type Data = z.infer<typeof Data>;
@@ -149,6 +165,7 @@ export const emptyData = (): Data => ({
 	sessions: {},
 	sets: {},
 	walks: {},
+	cardio: {},
 });
 
 /** Your own training, or a separate place to try things. Each has its own data. */

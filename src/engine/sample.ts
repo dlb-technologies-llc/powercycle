@@ -1,5 +1,6 @@
 import { prime } from "../programs/prime";
 import * as a from "./actions";
+import { saveCardio } from "./cardio";
 import { activeCycle, activeSession, currentSet, suggestMaxes } from "./query";
 import { type Data, emptyData, type Maxes } from "./types";
 import { addPoints, finishWalk, type Point, startWalk } from "./walk";
@@ -73,7 +74,18 @@ export function sampleData(now: number): Data {
 		d = addPoints(startWalk(d, start), parkLoop(start, seconds, laps));
 		d = finishWalk(d, start + seconds * 1000);
 	}
-	return d;
+	const ride = (daysAgo: number, minutes: number, title: string) => ({
+		id: `sample-ride-${daysAgo}`,
+		kind: "ride" as const,
+		title,
+		startedAt: now - daysAgo * DAY,
+		endedAt: now - daysAgo * DAY + minutes * 60_000,
+		meters: null,
+		calories: minutes * 11,
+		heartRate: 138,
+		updatedAt: now,
+	});
+	return saveCardio(d, [ride(3, 30, "30 min Low Impact Ride"), ride(10, 20, "20 min Recovery Ride")]);
 }
 
 /** Laps around the reservoir in Central Park. */

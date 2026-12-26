@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { hideCardio, metersWalked, saveCardio, shownCardio } from "../src/engine/cardio";
 import { emptyData } from "../src/engine/types";
 import * as w from "../src/engine/walk";
 
@@ -81,4 +82,41 @@ test("a walk that went nowhere isn't kept, and a forgotten one ends where you st
 	const end = only(w.closeStaleWalk(d, T + 5 * 3_600_000)).endedAt ?? 0;
 	expect(end).toBeGreaterThan(T + 590_000);
 	expect(end).toBeLessThanOrEqual(T + 600_000);
+});
+
+test("carrying on after finishing by accident leaves the gap out", () => {
+	let d = w.finishWalk(w.addPoints(begun(), walk(100)), T + 100_000);
+	d = w.reopenWalk(d, only(d).id, T + 160_000);
+	expect(w.activeWalk(d)).toBeDefined();
+	const x = only(w.finishWalk(w.addPoints(d, [at(150, 160), at(164, 170)]), T + 170_000));
+	expect(w.walkMs(x, 0)).toBe(110_000);
+	expect(x.meters).toBeLessThan(160);
+});
+
+test("Peloton walks count toward miles, once, and removed ones stay removed", () => {
+	const entry = (id: string, start: number, min: number, meters: number | null, kind: "walk" | "ride" = "walk") => ({
+		id,
+		kind,
+		title: "",
+		startedAt: T + start * 1000,
+		endedAt: T + (start + min * 60) * 1000,
+		meters,
+		calories: null,
+		heartRate: null,
+		updatedAt: T,
+	});
+	let d = w.finishWalk(w.addPoints(begun(), walk(1200)), T + 1_200_000);
+	const own = only(d).meters;
+	const found = [
+		entry("same walk", 30, 19, 1700),
+		entry("other walk", 90_000, 30, 2000),
+		entry("no distance", 180_000, 30, null),
+		entry("ride", 0, 20, 9000, "ride"),
+	];
+	d = saveCardio(d, found);
+	expect(shownCardio(d).map((x) => x.id)).toEqual(["other walk", "no distance", "ride"]);
+	expect(metersWalked(d, T)).toBeCloseTo(own + 2000, 5);
+	expect(saveCardio(d, found)).toBe(d);
+	d = saveCardio(hideCardio(d, "other walk", T), found);
+	expect(metersWalked(d, T)).toBeCloseTo(own, 5);
 });

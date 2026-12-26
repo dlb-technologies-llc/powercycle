@@ -198,13 +198,15 @@ test("a walk: start, pause, finish, and find it in history", async ({ page, cont
 	// Leaving and coming back doesn't stop it.
 	await tap(page, "Back");
 	await tap(page, "Walk, 0.02 mi");
-	await expect(button(page, "Finish walk")).toHaveCount(0);
 	await tap(page, "Pause");
 	await move(500);
 	await page.waitForTimeout(400);
 	await expect(page.getByText("0.02", { exact: true })).toBeVisible();
 	await tap(page, "Finish walk");
 	await expect(page.getByRole("heading", { name: "Walk done" })).toBeVisible();
+	await tap(page, "Keep walking"); // finished by accident
+	await expect(button(page, "Pause")).toBeVisible();
+	await tap(page, "Finish walk");
 	await tap(page, "Done");
 	await tap(page, "History");
 	await page.getByRole("button", { name: /Walk.*0\.02 mi in/ }).click();

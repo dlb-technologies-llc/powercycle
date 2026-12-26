@@ -1,11 +1,11 @@
 import { ArrowLeft, Pause, Play, Square } from "lucide-react-native";
 import { useEffect, useState } from "react";
-import { finishWalk, pauseWalk, resumeWalk } from "../engine/walk";
+import { finishWalk, pauseWalk, reopenWalk, resumeWalk } from "../engine/walk";
 import { act, useData } from "../store";
 import { Notice, Screen } from "../ui/core";
 import { WalkLog } from "../ui/walk";
 
-/** A walk under way, then its result. Finishing takes a pause first, so a stray tap can't end it. */
+/** A walk under way, then its result. Finish by accident and you can carry on. */
 export function Walk({ id, onLeave }: { id: string; onLeave: () => void }) {
 	const walk = useData().walks[id];
 	const [now, setNow] = useState(Date.now);
@@ -34,11 +34,15 @@ export function Walk({ id, onLeave }: { id: string; onLeave: () => void }) {
 			main={
 				walk.endedAt !== null
 					? { label: "Done", onPress: onLeave }
+					: { label: "Finish walk", icon: Square, onPress: step(finishWalk) }
+			}
+			others={[
+				walk.endedAt !== null
+					? { label: "Keep walking", icon: Play, onPress: step((d, now) => reopenWalk(d, id, now)) }
 					: paused
 						? { label: "Resume", icon: Play, onPress: step(resumeWalk) }
-						: { label: "Pause", icon: Pause, onPress: step(pauseWalk) }
-			}
-			others={paused ? [{ label: "Finish walk", icon: Square, onPress: step(finishWalk) }] : []}
+						: { label: "Pause", icon: Pause, onPress: step(pauseWalk) },
+			]}
 		>
 			{going && !walk.last ? (
 				<Notice>Finding where you are. This can take a minute, and works best outside.</Notice>

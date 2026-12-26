@@ -25,6 +25,8 @@ export const MIGRATIONS = [
 	`CREATE TABLE walk (id TEXT PRIMARY KEY, unit TEXT NOT NULL, startedAt INTEGER NOT NULL, endedAt INTEGER,
 		pausedAt INTEGER, pausedMs INTEGER NOT NULL, meters REAL NOT NULL, movingMs INTEGER NOT NULL,
 		splits TEXT NOT NULL, route TEXT NOT NULL, last TEXT, updatedAt INTEGER NOT NULL);`,
+	`CREATE TABLE cardio (id TEXT PRIMARY KEY, kind TEXT NOT NULL, title TEXT NOT NULL, startedAt INTEGER NOT NULL,
+		endedAt INTEGER NOT NULL, meters REAL, calories REAL, heartRate REAL, hidden INTEGER NOT NULL, updatedAt INTEGER NOT NULL);`,
 ];
 
 const TABLES = {
@@ -32,9 +34,10 @@ const TABLES = {
 	sessions: { table: "session", json: [], bool: ["passed"] },
 	sets: { table: "set_log", json: [], bool: ["amrap"] },
 	walks: { table: "walk", json: ["splits", "last"], bool: [] },
+	cardio: { table: "cardio", json: [], bool: ["hidden"] },
 } as const satisfies Record<string, { table: string; json: readonly string[]; bool: readonly string[] }>;
 type Name = keyof typeof TABLES;
-const NAMES: Name[] = ["cycles", "sessions", "sets", "walks"];
+const NAMES: Name[] = ["cycles", "sessions", "sets", "walks", "cardio"];
 
 const encode = (v: unknown): string | number | null => {
 	if (v === null || typeof v === "string" || typeof v === "number") return v;

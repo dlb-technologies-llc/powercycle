@@ -1,5 +1,6 @@
 import { Footprints, History, Play, Settings as SettingsIcon, SlidersHorizontal } from "lucide-react-native";
 import { useState } from "react";
+import { metersWalked, shownCardio } from "../engine/cardio";
 import { percentOf } from "../engine/maths";
 import { lastCycle, maxFrom, preferredExercise, roundGoal, topSet, workoutState } from "../engine/query";
 import type { Cycle } from "../engine/types";
@@ -148,16 +149,19 @@ function Week() {
 	const since = Date.now() - WEEK;
 	const unit = walkUnit(d.settings.unit);
 	const lifted = Object.values(d.sessions).filter((s) => !s.passed && (s.endedAt ?? 0) > since).length;
-	const walks = Object.values(d.walks).filter((w) => (w.endedAt ?? 0) > since);
-	if (!lifted && !walks.length) return null;
-	const far = walks.reduce((sum, w) => sum + w.meters, 0) / metersIn(unit);
+	const rides = shownCardio(d).filter((x) => x.kind === "ride" && x.endedAt > since).length;
+	const meters = metersWalked(d, since);
+	if (!lifted && !rides && !meters) return null;
 	return (
-		<Stats
-			items={[
-				{ label: "Workouts, last 7 days", value: String(lifted) },
-				{ label: `${unit === "mi" ? "Miles" : "Kilometers"} walked`, value: far.toFixed(1) },
-			]}
-		/>
+		<Panel title="Last 7 days">
+			<Stats
+				items={[
+					{ label: "Lifting", value: String(lifted) },
+					{ label: `${unit === "mi" ? "Miles" : "Km"} walked`, value: (meters / metersIn(unit)).toFixed(1) },
+					{ label: "Rides", value: String(rides) },
+				]}
+			/>
+		</Panel>
 	);
 }
 

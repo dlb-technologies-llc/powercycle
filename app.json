@@ -3,7 +3,7 @@
 		"name": "PowerCycle",
 		"slug": "powercycle",
 		"scheme": "powercycle",
-		"version": "0.8.0",
+		"version": "0.9.0",
 		"orientation": "portrait",
 		"icon": "./assets/icon.png",
 		"userInterfaceStyle": "dark",
@@ -14,8 +14,16 @@
 		},
 		"android": {
 			"package": "dev.powercycle.app",
-			"versionCode": 9,
-			"permissions": ["android.permission.USE_EXACT_ALARM", "android.permission.VIBRATE"],
+			"versionCode": 10,
+			"permissions": [
+				"android.permission.USE_EXACT_ALARM",
+				"android.permission.VIBRATE",
+				"android.permission.health.READ_EXERCISE",
+				"android.permission.health.READ_DISTANCE",
+				"android.permission.health.READ_ACTIVE_CALORIES_BURNED",
+				"android.permission.health.READ_TOTAL_CALORIES_BURNED",
+				"android.permission.health.READ_HEART_RATE"
+			],
 			"adaptiveIcon": {
 				"backgroundColor": "#0d0a13",
 				"foregroundImage": "./assets/icon-foreground.png",
@@ -47,6 +55,8 @@
 				}
 			],
 			"@maplibre/maplibre-react-native",
+			"react-native-health-connect",
+			"./plugins/health-connect",
 			[
 				"expo-location",
 				{ "isAndroidForegroundServiceEnabled": true, "androidForegroundServiceIcon": "./assets/icon-mono.png" }
