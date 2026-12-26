@@ -155,6 +155,7 @@ function Week() {
 	return (
 		<Panel title="Last 7 days">
 			<Stats
+				inside
 				items={[
 					{ label: "Lifting", value: String(lifted) },
 					{ label: `${unit === "mi" ? "Miles" : "Km"} walked`, value: (meters / metersIn(unit)).toFixed(1) },
