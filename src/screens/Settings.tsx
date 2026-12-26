@@ -13,6 +13,7 @@ import { useState } from "react";
 import { Platform } from "react-native";
 import { pickBackup, shareBackup } from "../backup";
 import { endCycle } from "../engine/actions";
+import { activeCycle } from "../engine/query";
 import { sampleData } from "../engine/sample";
 import { type Data, emptyData } from "../engine/types";
 import { act, clearUndo, switchProfile, useData, useProfile } from "../store";
@@ -28,7 +29,9 @@ export function Settings({ onBack, onEnded }: { onBack: () => void; onEnded: () 
 	const check = async () => {
 		setUpdate("Checking for updates…");
 		try {
-			setUpdate((await checkForUpdate()) ? null : "You have the latest version.");
+			setUpdate(
+				(await checkForUpdate()) ? null : "Nothing to download. Bigger versions come as an app file you install.",
+			);
 		} catch {
 			setUpdate("Couldn't check for updates. Try again when you're online.");
 		}
@@ -91,24 +94,26 @@ export function Settings({ onBack, onEnded }: { onBack: () => void; onEnded: () 
 						label="Reset the test profile"
 						sure="Tap again to reset it"
 						onPress={() => {
-							if (replace(sampleData(Date.now()))) onEnded();
+							if (replace(sampleData(Date.now()))) onBack();
 						}}
 					/>
 				</Panel>
 			)}
-			<Panel title="Cycle" note="Ends this cycle and works out new maxes from what you've done so far.">
-				<Confirm
-					icon={FlagTriangleRight}
-					label="End this cycle early"
-					sure="Tap again to end it"
-					onPress={() => {
-						if (act(endCycle)) {
-							clearUndo();
-							onEnded();
-						}
-					}}
-				/>
-			</Panel>
+			{activeCycle(d) ? (
+				<Panel title="Cycle" note="Ends this cycle and works out new maxes from what you've done so far.">
+					<Confirm
+						icon={FlagTriangleRight}
+						label="End this cycle early"
+						sure="Tap again to end it"
+						onPress={() => {
+							if (act(endCycle)) {
+								clearUndo();
+								onEnded();
+							}
+						}}
+					/>
+				</Panel>
+			) : null}
 			<Panel
 				title="Start over"
 				note={profile === "mine" ? "Deletes all your training." : "Empties the test profile only."}
@@ -118,7 +123,7 @@ export function Settings({ onBack, onEnded }: { onBack: () => void; onEnded: () 
 					label="Delete everything"
 					sure="Tap again to delete it all for good"
 					onPress={() => {
-						if (replace(emptyData())) onEnded();
+						if (replace(emptyData())) onBack();
 					}}
 				/>
 			</Panel>

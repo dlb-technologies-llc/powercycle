@@ -14,6 +14,7 @@ test.beforeEach(async ({ page }) => {
 		throw e;
 	});
 	await page.goto("/");
+	await tap(page, "Set up my cycle");
 	await page.getByLabel("Squat max", { exact: true }).fill("315");
 	await tap(page, "Build my cycle");
 });
@@ -50,6 +51,7 @@ test("typing a number replaces it, digit by digit", async ({ page }) => {
 });
 
 test("choose the second lift and an accessory, skip through, and find it in history", async ({ page }) => {
+	await tap(page, "Change exercises");
 	await page.getByRole("radio", { name: "Front squat" }).click();
 	await page.getByRole("checkbox", { name: "Leg extension" }).click();
 	await begin(page);
@@ -138,7 +140,7 @@ test("the test profile never touches your own training", async ({ page }) => {
 	await tap(page, "Settings");
 	await tap(page, "Delete everything");
 	await tap(page, "Tap again to delete it all for good");
-	await expect(page.getByText("Your one-rep maxes")).toBeVisible();
+	await expect(page.getByText("No cycle yet")).toBeVisible();
 	await back.click();
 	await expect(back).toHaveCount(0);
 	await expect(page.getByText("You did set 1")).toBeVisible(); // right back in your own workout
@@ -156,6 +158,7 @@ test("don't know your maxes? the first week finds them", async ({ page }) => {
 	await tap(page, "Settings");
 	await tap(page, "Delete everything");
 	await tap(page, "Tap again to delete it all for good");
+	await tap(page, "Set up my cycle");
 	await tap(page, "Find my maxes first");
 	for (const lift of ["Squat", "Bench press", "Deadlift", "Overhead press"]) {
 		await expect(page.getByRole("heading", { name: lift, exact: true }).first()).toBeVisible();
@@ -173,7 +176,7 @@ test("don't know your maxes? the first week finds them", async ({ page }) => {
 	await tap(page, "See my maxes");
 	await expect(page.getByLabel("Squat max", { exact: true })).toHaveValue("230"); // 185 x (1 + 7/30) = 228, 5 reps at RPE 8
 	await tap(page, "Build my cycle");
-	await expect(page.getByText("From your 230 lb max")).toBeVisible();
+	await expect(page.getByText(/from your 230 lb max/)).toBeVisible();
 });
 
 test("a walk: start, pause, finish, and find it in history", async ({ page, context }) => {
@@ -209,4 +212,23 @@ test("a walk: start, pause, finish, and find it in history", async ({ page, cont
 	await tap(page, "Delete walk");
 	await tap(page, "Tap again to delete it for good");
 	await expect(page.getByText("Finished workouts and walks show up here.")).toBeVisible();
+});
+
+test("without a cycle, home still reaches everything, and your exercise picks survive going back", async ({ page }) => {
+	await tap(page, "Change exercises");
+	await page.getByRole("radio", { name: "Box squat" }).click();
+	await tap(page, "Back");
+	await expect(page.getByText("Box squat")).toBeVisible();
+	await tap(page, "Settings");
+	await tap(page, "Delete everything");
+	await tap(page, "Tap again to delete it all for good");
+	await expect(button(page, "Start a walk")).toBeVisible();
+	await tap(page, "History");
+	await tap(page, "Back");
+	await tap(page, "Settings");
+	await expect(button(page, "End this cycle early")).toHaveCount(0);
+	await tap(page, "Back");
+	await tap(page, "Set up my cycle");
+	await tap(page, "Back");
+	await expect(button(page, "Set up my cycle")).toBeVisible();
 });

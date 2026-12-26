@@ -20,7 +20,7 @@ const START: Record<Unit, Maxes> = {
 	kg: { squat: 100, bench: 70, deadlift: 125, press: 42.5 },
 };
 
-export function Setup({ onDone, onBack }: { onDone: () => void; onBack?: () => void }) {
+export function Setup({ onDone, onBack }: { onDone: () => void; onBack: () => void }) {
 	const [d] = useState(getData);
 	const profile = useProfile();
 	const [prev] = useState(() => lastCycle(d));
@@ -80,7 +80,7 @@ export function Setup({ onDone, onBack }: { onDone: () => void; onBack?: () => v
 						: "Four numbers, and your whole cycle is worked out from them."
 			}
 			main={{ label: ready ? "Build my cycle" : "Enter all four lifts", onPress: start }}
-			back={onBack ? { icon: ArrowLeft, label: "Back", onPress: onBack } : undefined}
+			back={{ icon: ArrowLeft, label: "Back", onPress: onBack }}
 			others={prev ? [] : [{ label: "Look around with sample data", onPress: sample }]}
 		>
 			<Row>

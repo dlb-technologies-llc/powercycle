@@ -12,7 +12,9 @@ import { Uniwind } from "uniwind";
 import "./src/global.css";
 import { activeCycle, activeSession } from "./src/engine/query";
 import { activeWalk } from "./src/engine/walk";
+import { usePlan } from "./src/plan";
 import { setUpRestAlert } from "./src/rest-alert";
+import { Exercises } from "./src/screens/Exercises";
 import { History } from "./src/screens/History";
 import { Home } from "./src/screens/Home";
 import { Settings } from "./src/screens/Settings";
@@ -33,7 +35,7 @@ try {
 }
 setUpRestAlert().catch((e) => console.warn("Rest alert setup:", e));
 
-type Screen = "home" | "workout" | "walk" | "history" | "settings" | "setup";
+type Screen = "home" | "workout" | "exercises" | "walk" | "history" | "settings" | "setup";
 
 export default function App() {
 	const [ready, fontError] = useFonts({ Geist_400Regular, Geist_500Medium, Geist_600SemiBold, Geist_700Bold });
@@ -81,6 +83,7 @@ function Main() {
 	);
 	const cycle = activeCycle(d);
 	const session = activeSession(d);
+	const plan = usePlan(cycle);
 	const home = () => go("home");
 	// Kept after it ends, so you see the result.
 	const walking = activeWalk(d)?.id;
@@ -89,12 +92,12 @@ function Main() {
 
 	useEffect(() => {
 		const back = BackHandler.addEventListener("hardwareBackPress", () => {
-			if (screen === "home" || !cycle) return false;
+			if (screen === "home") return false;
 			go("home");
 			return true;
 		});
 		return () => back.remove();
-	}, [screen, cycle]);
+	}, [screen]);
 	useEffect(() => {
 		const sub = AppState.addEventListener("change", (state) => {
 			if (state === "active") act(tidy);
@@ -104,21 +107,25 @@ function Main() {
 
 	useEffect(watchForUpdates, []);
 
-	const page = !cycle ? (
-		<Setup key="first" onDone={home} />
-	) : screen === "workout" && session ? (
-		<Workout session={session} onLeave={home} />
-	) : screen === "walk" && walkId ? (
-		<Walk key={walkId} id={walkId} onLeave={home} />
-	) : screen === "history" ? (
-		<History onBack={home} />
-	) : screen === "settings" ? (
-		<Settings onBack={home} onEnded={home} />
-	) : screen === "setup" ? (
-		<Setup key="next" onDone={home} onBack={home} />
-	) : (
-		<Home cycle={cycle} open={!!session} go={go} />
-	);
+	const start = () => {
+		if (plan?.start()) go("workout");
+	};
+	const page =
+		screen === "workout" && session ? (
+			<Workout session={session} onLeave={home} />
+		) : screen === "exercises" && plan && !plan.live ? (
+			<Exercises plan={plan} onStart={start} onBack={home} />
+		) : screen === "walk" && walkId ? (
+			<Walk key={walkId} id={walkId} onLeave={home} />
+		) : screen === "history" ? (
+			<History onBack={home} />
+		) : screen === "settings" ? (
+			<Settings onBack={home} onEnded={() => go("setup")} />
+		) : screen === "setup" ? (
+			<Setup onDone={home} onBack={home} />
+		) : (
+			<Home cycle={cycle} plan={plan} go={go} />
+		);
 	return (
 		<>
 			{page}

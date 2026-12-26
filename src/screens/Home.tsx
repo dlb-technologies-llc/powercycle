@@ -1,70 +1,24 @@
-import { Footprints, History, Play, Settings as SettingsIcon, SkipForward } from "lucide-react-native";
+import { Footprints, History, Play, Settings as SettingsIcon, SlidersHorizontal } from "lucide-react-native";
 import { useState } from "react";
-import * as a from "../engine/actions";
 import { percentOf } from "../engine/maths";
-import {
-	isLight,
-	isTest,
-	maxFrom,
-	nextWorkout,
-	preferredExercise,
-	prefill,
-	roundGoal,
-	topSet,
-	usualExtras,
-	workoutState,
-} from "../engine/query";
-import type { Cycle, Slot } from "../engine/types";
-import { activeWalk, distance, startWalk } from "../engine/walk";
+import { lastCycle, maxFrom, preferredExercise, roundGoal, topSet, workoutState } from "../engine/query";
+import type { Cycle } from "../engine/types";
+import { activeWalk, distance, metersIn, startWalk, walkUnit } from "../engine/walk";
+import type { Plan } from "../plan";
 import { askToNotify } from "../rest-alert";
-import { act, clearUndo, useData } from "../store";
+import { act, useData } from "../store";
 import { readyToWalk } from "../track";
-import { type Action, Choice, List, Notice, Panel, Screen, Tag } from "../ui/core";
+import { type Action, Choice, Fill, List, Notice, Panel, Row, Screen, Stats, T, Tag, WideButton } from "../ui/core";
 import { CycleTable, HeatBars, load } from "../ui/log";
 
-type Go = (to: "workout" | "walk" | "history" | "settings" | "setup") => void;
-type Spot = { round: number; day: number };
+export type Go = (to: "workout" | "exercises" | "walk" | "history" | "settings" | "setup") => void;
+const WEEK = 7 * 86_400_000;
 
-export function Home({ cycle, open, go }: { cycle: Cycle; open: boolean; go: Go }) {
+/** Where the app opens: what's next, and the way to everything else. It works with or without a cycle. */
+export function Home({ cycle, plan, go }: { cycle: Cycle | null; plan: Plan | null; go: Go }) {
 	const d = useData();
-	const next = nextWorkout(d, cycle);
 	const walk = activeWalk(d);
 	const [problem, setProblem] = useState<string | null>(null);
-	const [picked, setPicked] = useState<Spot | null>(null);
-	// Your picks for today. Until you touch them, they follow what you did last time.
-	const [second, setSecond] = useState<string | null>(null);
-	const [extras, setExtras] = useState<string[] | null>(null);
-	const live = open ? Object.values(d.sessions).find((s) => s.endedAt === null) : undefined;
-	const at = live ?? picked ?? next;
-	const day = at && cycle.program.days[at.day];
-	const round = at && cycle.program.rounds[at.round];
-	const light = !!at && isLight(cycle, at.round);
-	const testing = !!at && isTest(cycle, at.round);
-	const wasTest = cycle.program.rounds.some((r) => r.test);
-	const chosen = extras ?? (at ? usualExtras(d, cycle, at.day) : []);
-	const secondary = second ?? (day ? preferredExercise(d, day.secondary) : "");
-
-	const reset = (spot: Spot | null) => {
-		setPicked(spot);
-		setSecond(null);
-		setExtras(null);
-	};
-	const start = () => {
-		if (!at) return;
-		if (!live) {
-			clearUndo();
-			askToNotify().catch(() => {});
-			act((x, now) => a.startSession(x, at.round, at.day, now, { secondary, extras: chosen }));
-			reset(null);
-		}
-		go("workout");
-	};
-	const today = (slot: Slot, name: string) => {
-		if (!day) return "";
-		const p = prefill(d, cycle, day.lift, slot, name, light);
-		// Until the main lift is tested there's nothing honest to show for a new exercise.
-		return testing && !p.last ? "" : load(p.weight, p.reps);
-	};
 	const goWalk = async () => {
 		if (!walk) {
 			const wrong = await readyToWalk().catch((e) => (e instanceof Error ? e.message : String(e)));
@@ -75,46 +29,24 @@ export function Home({ cycle, open, go }: { cycle: Cycle; open: boolean; go: Go 
 		}
 		go("walk");
 	};
-	const isNext = next && at && next.round === at.round && next.day === at.day;
-	const others: Action[] =
-		!at || live
-			? []
-			: isNext
-				? [
-						{
-							label: "Skip this workout",
-							icon: SkipForward,
-							onPress: () => act((x, now) => a.passWorkout(x, at.round, at.day, now)),
-						},
-					]
-				: [{ label: "Go to next workout", onPress: () => reset(null) }];
-
-	const names = day ? [...new Set([secondary, ...day.secondary.options.map((x) => x.name)])] : [];
-	const listed = day
-		? [
-				...day.secondary.options.map((x) => x.name),
-				...names.filter((n) => !day.secondary.options.some((x) => x.name === n)),
-			]
-		: [];
+	const wasTest = !!(cycle ?? lastCycle(d))?.program.rounds.some((r) => r.test);
+	const main: Action = plan
+		? {
+				label: plan.live ? "Continue workout" : "Start workout",
+				icon: Play,
+				onPress: () => (plan.start() ? go("workout") : undefined),
+			}
+		: {
+				label: wasTest ? "See my maxes" : lastCycle(d) ? "Set new maxes" : "Set up my cycle",
+				onPress: () => go("setup"),
+			};
 	return (
 		<Screen
-			title={day?.name ?? (wasTest ? "All tested" : "Cycle done")}
-			note={
-				testing
-					? "Finding your maxes, one lift at a time"
-					: at && round
-						? `Round ${at.round + 1} of ${cycle.program.rounds.length}: ${roundGoal(round.sets).long}`
-						: wasTest
-							? "Check your maxes and build the cycle."
-							: "Check your new maxes and go again."
-			}
-			main={
-				at
-					? { label: live ? "Continue" : "Start workout", icon: Play, onPress: start }
-					: { label: wasTest ? "See my maxes" : "Set new maxes", onPress: () => go("setup") }
-			}
+			title="Today"
+			note={new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
+			main={main}
 			others={[
-				...others,
+				...(plan?.other ? [plan.other] : []),
 				{
 					label: walk ? `Walk, ${distance(walk)} ${walk.unit}` : "Start a walk",
 					icon: Footprints,
@@ -127,112 +59,130 @@ export function Home({ cycle, open, go }: { cycle: Cycle; open: boolean; go: Go 
 			]}
 		>
 			{problem ? <Notice>{problem}</Notice> : null}
-			{testing ? (
-				<Panel title="Main lift" note="Start light and add weight each set. Stop at a hard set of 3, about RPE 8 or 9.">
+			{cycle && plan ? <Next cycle={cycle} plan={plan} onChange={() => go("exercises")} /> : null}
+			{plan ? null : (
+				<Panel
+					title={wasTest ? "All tested" : lastCycle(d) ? "Cycle done" : "No cycle yet"}
+					note={
+						wasTest
+							? "Check your maxes and build the cycle."
+							: lastCycle(d)
+								? "Check your new maxes and go again."
+								: "Enter your one-rep maxes, or spend the first week finding them. The whole cycle is worked out from those."
+					}
+				/>
+			)}
+			<Week />
+			{cycle && !cycle.program.rounds.some((r) => r.test) ? <CyclePanel cycle={cycle} plan={plan} /> : null}
+		</Screen>
+	);
+}
+
+function Next({ cycle, plan, onChange }: { cycle: Cycle; plan: Plan; onChange: () => void }) {
+	const d = useData();
+	const { at, day, round, testing, live, second, extras, today } = plan;
+	const max = cycle.maxes[day.lift];
+	const after = [
+		{ slot: day.secondary, name: second },
+		...day.extras.filter((x) => extras.includes(x.key)).map((x) => ({ slot: x, name: preferredExercise(d, x) })),
+	];
+	return (
+		<>
+			<Panel
+				title={day.name}
+				note={
+					testing
+						? "Finding your max. Start light and add weight each set. Stop at a hard set of 3, about RPE 8 or 9."
+						: `Round ${at.round + 1} of ${cycle.program.rounds.length}: ${roundGoal(round.sets).long}, from your ${max} ${cycle.unit} max`
+				}
+				side={testing ? undefined : <Tag>{`${round.sets.length} sets`}</Tag>}
+			>
+				{testing ? (
 					<List>
 						{cycle.program.days.map((x, i) => {
 							const top = topSet(d, cycle, x.lift);
+							const passed = workoutState(d, cycle, at.round, i) === "passed";
 							return (
 								<Choice
 									key={x.lift}
 									label={x.name}
-									detail={
-										top
-											? `Max ${maxFrom(top)} ${top.unit}`
-											: workoutState(d, cycle, at.round, i) === "passed"
-												? "Skipped"
-												: "To do"
-									}
+									detail={top ? `Max ${maxFrom(top)} ${top.unit}` : passed ? "Skipped" : "To do"}
 									on={at.day === i}
-									onPress={() => (live ? undefined : reset({ round: at.round, day: i }))}
+									onPress={() => (live ? undefined : plan.choose({ round: at.round, day: i }))}
 								/>
 							);
 						})}
 					</List>
-				</Panel>
-			) : null}
-			{day && round && !testing ? (
-				<Panel
-					title="Main lift"
-					note={`From your ${cycle.maxes[day.lift]} ${cycle.unit} max`}
-					side={<Tag>{`${round.sets.length} sets`}</Tag>}
-				>
+				) : (
 					<HeatBars
-						tall={150}
+						tall={120}
 						bars={round.sets.map((s, i) => {
-							const weight = Math.max(d.settings.bar, percentOf(cycle.maxes[day.lift], s.pct, cycle.unit));
+							const weight = Math.max(d.settings.bar, percentOf(max, s.pct, cycle.unit));
 							const reps = `${s.reps}${s.amrap ? "+" : ""}`;
-							return {
-								id: String(i),
-								pct: s.pct,
-								weight,
-								reps,
-								label: `${load(weight, reps)}, ${Math.round(s.pct * 100)}% of max`,
-							};
+							const label = `${load(weight, reps)}, ${Math.round(s.pct * 100)}% of max`;
+							return { id: String(i), pct: s.pct, weight, reps, label };
 						})}
 					/>
-				</Panel>
-			) : null}
-			{day && !live ? (
-				<>
-					<Panel
-						title="Second lift"
-						note={`Pick one. ${light ? "Two easy sets" : "Four sets"}, with the weight worked out for you.`}
-					>
-						<List>
-							{listed.map((name) => (
-								<Choice
-									key={name}
-									label={name}
-									detail={today(day.secondary, name)}
-									on={name === secondary}
-									onPress={() => setSecond(name)}
-								/>
-							))}
-						</List>
-					</Panel>
-					<Panel title="Accessories" note={`Optional. ${light ? "Two easy" : "Three"} sets each.`}>
-						<List>
-							{day.extras.map((x) => {
-								const on = chosen.includes(x.key);
-								const name = preferredExercise(d, x);
-								return (
-									<Choice
-										key={x.key}
-										many
-										label={name}
-										detail={today(x, name)}
-										on={on}
-										onPress={() => setExtras(on ? chosen.filter((k) => k !== x.key) : [...chosen, x.key])}
-									/>
-								);
-							})}
-						</List>
-					</Panel>
-				</>
-			) : null}
-			{wasTest ? null : (
-				<Panel
-					title="Your cycle"
-					note={`Top weight for each workout, in ${cycle.unit === "lb" ? "pounds" : "kilos"}. Brighter is closer to your max.`}
-				>
-					<CycleTable
-						cycle={cycle}
-						top={(r, x) => {
-							const lift = cycle.program.days[x]?.lift;
-							const pct = Math.max(0, ...(cycle.program.rounds[r]?.sets.map((s) => s.pct) ?? []));
-							return {
-								pct,
-								weight: lift ? Math.max(d.settings.bar, percentOf(cycle.maxes[lift], pct, cycle.unit)) : 0,
-							};
-						}}
-						state={(r, x) => workoutState(d, cycle, r, x)}
-						at={at}
-						disabled={!!live}
-						onPick={reset}
-					/>
+				)}
+			</Panel>
+			{live ? null : (
+				<Panel title="Then">
+					{after.map(({ slot, name }) => (
+						<Row key={slot.key}>
+							<Fill>
+								<T lines={1}>{name}</T>
+							</Fill>
+							<T as="strong">{today(slot, name)}</T>
+						</Row>
+					))}
+					<WideButton icon={SlidersHorizontal} label="Change exercises" onPress={onChange} />
 				</Panel>
 			)}
-		</Screen>
+		</>
+	);
+}
+
+/** The last 7 days, once there's something in them. */
+function Week() {
+	const d = useData();
+	const since = Date.now() - WEEK;
+	const unit = walkUnit(d.settings.unit);
+	const lifted = Object.values(d.sessions).filter((s) => !s.passed && (s.endedAt ?? 0) > since).length;
+	const walks = Object.values(d.walks).filter((w) => (w.endedAt ?? 0) > since);
+	if (!lifted && !walks.length) return null;
+	const far = walks.reduce((sum, w) => sum + w.meters, 0) / metersIn(unit);
+	return (
+		<Stats
+			items={[
+				{ label: "Workouts, last 7 days", value: String(lifted) },
+				{ label: `${unit === "mi" ? "Miles" : "Kilometers"} walked`, value: far.toFixed(1) },
+			]}
+		/>
+	);
+}
+
+function CyclePanel({ cycle, plan }: { cycle: Cycle; plan: Plan | null }) {
+	const d = useData();
+	return (
+		<Panel
+			title="Your cycle"
+			note={`Top weight for each workout, in ${cycle.unit === "lb" ? "pounds" : "kilos"}. Brighter is closer to your max.`}
+		>
+			<CycleTable
+				cycle={cycle}
+				top={(r, x) => {
+					const lift = cycle.program.days[x]?.lift;
+					const pct = Math.max(0, ...(cycle.program.rounds[r]?.sets.map((s) => s.pct) ?? []));
+					return {
+						pct,
+						weight: lift ? Math.max(d.settings.bar, percentOf(cycle.maxes[lift], pct, cycle.unit)) : 0,
+					};
+				}}
+				state={(r, x) => workoutState(d, cycle, r, x)}
+				at={plan?.at ?? null}
+				disabled={!plan || plan.live}
+				onPick={(spot) => plan?.choose(spot)}
+			/>
+		</Panel>
 	);
 }
