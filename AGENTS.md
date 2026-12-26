@@ -40,6 +40,7 @@ Read `README.md` first for the layout and checks. The rules that matter:
 - One thing on screen is about one set. Never put controls for a finished set beside numbers for the next one.
 - Look like a training log for experienced lifters: no illustrations, no jargon, no settings for things the app can work out.
 - Navigation is a small switch in `App.tsx`, on purpose. There's no Expo Router.
+- Finding maxes is its own one-round cycle (`findMaxes` in `prime.ts`, `test: true`). The main lift is an open ramp: each finished set offers one more until you name your top set. This is the one place RPE feeds a number, because it's how the max is estimated.
 - Never edit a shipped migration in `src/storage/sql.ts`. Add a new one.
 
 ## Expo Services
