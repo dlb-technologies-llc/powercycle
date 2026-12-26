@@ -1,4 +1,14 @@
-import { ArrowLeft, Download, FlagTriangleRight, FlaskConical, RotateCcw, Trash2, Upload } from "lucide-react-native";
+import {
+	ArrowLeft,
+	Download,
+	FlagTriangleRight,
+	FlaskConical,
+	RefreshCw,
+	RotateCcw,
+	RotateCw,
+	Trash2,
+	Upload,
+} from "lucide-react-native";
 import { useState } from "react";
 import { Platform } from "react-native";
 import { pickBackup, shareBackup } from "../backup";
@@ -6,13 +16,23 @@ import { endCycle } from "../engine/actions";
 import { sampleData } from "../engine/sample";
 import { type Data, emptyData } from "../engine/types";
 import { act, clearUndo, switchProfile, useData, useProfile } from "../store";
-import { Confirm, Notice, Panel, Screen, T, WideButton } from "../ui/core";
-import { versionNote } from "../updates";
+import { Confirm, Notice, Panel, Screen, WideButton } from "../ui/core";
+import { checkForUpdate, restart, useUpdateReady, versionNote } from "../updates";
 
 export function Settings({ onBack, onEnded }: { onBack: () => void; onEnded: () => void }) {
 	const d = useData();
 	const version = versionNote();
 	const profile = useProfile();
+	const ready = useUpdateReady();
+	const [update, setUpdate] = useState<string | null>(null);
+	const check = async () => {
+		setUpdate("Checking for updates…");
+		try {
+			setUpdate((await checkForUpdate()) ? null : "You have the latest version.");
+		} catch {
+			setUpdate("Couldn't check for updates. Try again when you're online.");
+		}
+	};
 	const [message, setMessage] = useState<string | null>(null);
 	const [incoming, setIncoming] = useState<Data | null>(null);
 	const attempt = (work: () => Promise<void>) =>
@@ -25,6 +45,18 @@ export function Settings({ onBack, onEnded }: { onBack: () => void; onEnded: () 
 	return (
 		<Screen title="Settings" back={{ icon: ArrowLeft, label: "Back", onPress: onBack }}>
 			{message ? <Notice>{message}</Notice> : null}
+			{version ? (
+				<Panel
+					title="App version"
+					note={ready ? "An update is ready. Your workouts stay as they are." : (update ?? version)}
+				>
+					{ready ? (
+						<WideButton icon={RotateCw} label="Restart to update" onPress={() => attempt(restart)} />
+					) : (
+						<WideButton icon={RefreshCw} label="Check for updates" onPress={() => void check()} />
+					)}
+				</Panel>
+			) : null}
 			{Platform.OS === "web" ? null : (
 				<Panel title="Backup" note="Your training lives only on this phone. Save a copy somewhere else now and then.">
 					<WideButton icon={Upload} label="Save a backup" onPress={() => attempt(() => shareBackup(d))} />
@@ -90,11 +122,6 @@ export function Settings({ onBack, onEnded }: { onBack: () => void; onEnded: () 
 					}}
 				/>
 			</Panel>
-			{version ? (
-				<T as="small" soft>
-					{version}
-				</T>
-			) : null}
 		</Screen>
 	);
 }
