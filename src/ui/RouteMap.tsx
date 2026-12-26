@@ -4,7 +4,7 @@ import type { Spot } from "../engine/walk";
 import { LIGHT } from "./theme";
 
 // Free street maps from OpenStreetMap data, with no account or key. Offline, you still see your line.
-const STYLE = "https://tiles.openfreemap.org/styles/dark";
+const STYLE = "https://tiles.openfreemap.org/styles/fiord";
 
 /** Your route on a map. `live` follows you; otherwise it shows the whole walk. */
 export function RouteMap({ lines, live }: { lines: Spot[][]; live?: boolean }) {
@@ -30,6 +30,7 @@ export function RouteMap({ lines, live }: { lines: Spot[][]; live?: boolean }) {
 				touchPitch={false}
 				compass={false}
 				logo={false}
+				tintColor={LIGHT}
 			>
 				{live ? (
 					<Camera center={[here[1], here[0]]} zoom={16} duration={600} easing="ease" />
