@@ -158,11 +158,41 @@ describe("a workout", () => {
 			...Array(3).fill("Box squat"),
 		]);
 	});
-	test("an abandoned workout closes itself at the last set", () => {
-		const d = done(started(), T + 1000);
-		expect(a.closeStale(d, T + 3_600_000)).toBe(d);
-		const closed = a.closeStale(d, T + 13 * 3_600_000);
-		expect(Object.values(closed.sessions)[0]?.endedAt).toBe(T + 1000);
+});
+
+describe("leaving and coming back", () => {
+	const at = (day: number, hour: number) => new Date(2027, 0, day, hour).getTime();
+	const MIN = 60_000;
+	const begun = (t: number) => done(a.startSession(fresh(), 0, 0, t), t + MIN);
+	test("a meeting isn't rest, and you come back to the next set", () => {
+		const d = begun(at(5, 7));
+		const id = d.rest?.setId ?? "";
+		expect(a.closeStale(d, at(5, 7) + 5 * MIN)).toBe(d);
+		const back = a.closeStale(d, at(5, 8));
+		expect(back.rest).toBeNull();
+		expect(back.sets[id]?.restedSec).toBeNull();
+		expect(now(back).idx).toBe(1);
+		// The same when the app stayed open the whole time.
+		expect(a.endRest(d, at(5, 8)).sets[id]?.restedSec).toBeNull();
+	});
+	test("time away doesn't count as training", () => {
+		let d = begun(at(5, 7));
+		d = done(d, at(5, 7) + 4 * MIN);
+		d = done(d, at(5, 9));
+		d = done(d, at(5, 9) + 3 * MIN);
+		expect(q.trainingMs(sessionOf(d), Object.values(d.sets))).toBe(7 * MIN);
+	});
+	test("a morning start can be finished at night, then a new day closes it at the last set", () => {
+		const d = begun(at(5, 6));
+		expect(q.activeSession(a.closeStale(d, at(5, 22)))).not.toBeNull();
+		const closed = a.closeStale(d, at(6, 6));
+		expect(q.activeSession(closed)).toBeNull();
+		expect(Object.values(closed.sessions)[0]?.endedAt).toBe(at(5, 6) + MIN);
+	});
+	test("midnight doesn't cut a late workout short", () => {
+		const d = begun(at(5, 23));
+		expect(q.activeSession(a.closeStale(d, at(6, 1)))).not.toBeNull();
+		expect(q.activeSession(a.closeStale(d, at(6, 2)))).not.toBeNull();
 	});
 });
 

@@ -40,6 +40,17 @@ export function currentSet(d: Data, session: Session): SetLog | null {
 	return pending.find((s) => s.ex === session.focus) ?? pending[0] ?? null;
 }
 
+/** A gap longer than this means you left and came back. It isn't rest. */
+export const AWAY = 20 * 60_000;
+/** Time spent training, from the first tap to the last set, without the time you were away. */
+export function trainingMs(session: Session, sets: SetLog[]) {
+	const times = [session.startedAt, ...sets.flatMap((s) => s.doneAt ?? [])].sort((x, y) => x - y);
+	return times.reduce((sum, t, i) => {
+		const gap = t - (times[i - 1] ?? t);
+		return gap > AWAY ? sum : sum + gap;
+	}, 0);
+}
+
 export type SlotState = "done" | "passed" | "open";
 /** A workout counts once you've done any main lift set, or chosen to move past it. */
 export function workoutState(d: Data, cycle: Cycle, round: number, day: number): SlotState {

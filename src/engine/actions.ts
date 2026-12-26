@@ -1,5 +1,6 @@
 import { percentOf } from "./maths";
 import {
+	AWAY,
 	activeCycle,
 	currentSet,
 	isLight,
@@ -175,15 +176,14 @@ const refocus = (d: Data, sessionId: string, now: number): Data => {
 	const next = currentSet(d, session);
 	return next && next.ex !== session.focus ? putSession(d, { ...session, focus: next.ex, updatedAt: now }) : d;
 };
-const recordRest = (d: Data, seconds: number, now: number): Data => {
-	const s = d.rest && d.sets[d.rest.setId];
-	return s ? putSets(d, [{ ...s, restedSec: Math.max(0, Math.round(seconds)), updatedAt: now }]) : d;
-};
 
-/** Rest lasts until you start the next set, long or short, and records what you took. */
+/** Rest lasts until you start the next set, and records what you took. If you left and came back, that wasn't rest. */
 export function endRest(d: Data, now: number): Data {
 	const s = d.rest && d.sets[d.rest.setId];
-	return s ? { ...recordRest(d, (now - (s.doneAt ?? now)) / 1000, now), rest: null } : d;
+	if (!s) return d;
+	const took = Math.max(0, now - (s.doneAt ?? now));
+	if (took > AWAY) return { ...d, rest: null };
+	return { ...putSets(d, [{ ...s, restedSec: Math.round(took / 1000), updatedAt: now }]), rest: null };
 }
 
 /** While finding a max there's always one more set, until you say the last one was your top set. */
@@ -342,15 +342,23 @@ export function finishSession(d: Data, sessionId: string, now: number): Data {
 }
 
 const HOUR = 3_600_000;
-/** Closes a workout you walked away from, dated when you last did something. */
+/** A training day runs until 4 am, so a late session stays in one piece. */
+const trainingDay = (at: number) => new Date(at - 4 * HOUR).toDateString();
+/**
+ * Leave and come back whenever you like: the workout waits at your next set for the rest of the day.
+ * On a new day it closes, dated when you last did something.
+ */
 export function closeStale(d: Data, now: number): Data {
-	let next = d;
+	const rested = d.rest && d.sets[d.rest.setId];
+	let next = rested && now - (rested.doneAt ?? now) > AWAY ? endRest(d, now) : d;
 	for (const session of Object.values(d.sessions)) {
 		if (session.endedAt !== null) continue;
 		const sets = setsOf(d, session.id);
 		const last = Math.max(session.startedAt, ...sets.map((s) => s.doneAt ?? 0));
-		const limit = sets.some((s) => s.status === "pending") ? 12 * HOUR : 2 * HOUR;
-		if (now - last > limit) next = finishSession(next, session.id, last);
+		const over = sets.some((s) => s.status === "pending")
+			? now - last > 4 * HOUR && trainingDay(now) !== trainingDay(last)
+			: now - last > 2 * HOUR;
+		if (over) next = finishSession(next, session.id, last);
 	}
 	return next;
 }

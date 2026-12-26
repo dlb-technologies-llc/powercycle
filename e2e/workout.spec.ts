@@ -85,6 +85,19 @@ test("reopening goes back to the same place with rest still counting", async ({ 
 	await expect(page.getByRole("timer")).toHaveText(/0:\d\d/);
 });
 
+test("leave for a meeting and come back to the next set, not a running timer", async ({ page }) => {
+	await page.clock.install();
+	await begin(page);
+	await page.clock.runFor(1000);
+	await button(page, "Done").click();
+	await expect(page.getByRole("timer")).toBeVisible();
+	await page.clock.fastForward("01:00:00");
+	await page.reload();
+	await expect(page.getByRole("heading", { name: "175 lb × 5" })).toBeVisible();
+	await expect(page.getByRole("timer")).toHaveCount(0);
+	await expect(button(page, "Set 1, 140 × 10. Edit")).toBeVisible();
+});
+
 test("on a small phone nothing is cut off and the main button stays put", async ({ page }) => {
 	await page.setViewportSize({ width: 360, height: 640 });
 	await begin(page);

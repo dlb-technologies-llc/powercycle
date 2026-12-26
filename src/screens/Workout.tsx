@@ -18,6 +18,7 @@ import {
 	TOP_RPE,
 	targetRpe,
 	topSet,
+	trainingMs,
 } from "../engine/query";
 import type { Data, Rest, Session, SetLog } from "../engine/types";
 import { act, actUndoable, clearUndo, undo, useCanUndo, useData } from "../store";
@@ -356,7 +357,7 @@ function Summary({ session, exercises, onLeave }: Props) {
 		clearUndo();
 		onLeave();
 	};
-	const minutes = last ? Math.max(1, Math.round(((last.doneAt ?? session.startedAt) - session.startedAt) / 60_000)) : 0;
+	const minutes = last ? Math.max(1, Math.round(trainingMs(session, done) / 60_000)) : 0;
 	const volume = done.reduce((sum, s) => sum + s.weight * s.reps, 0);
 	const cycle = d.cycles[session.cycleId];
 	const testing = isTest(cycle, session.round);
