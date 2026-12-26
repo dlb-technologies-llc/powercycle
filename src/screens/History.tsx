@@ -1,7 +1,7 @@
 import { ArrowLeft, Trash2 } from "lucide-react-native";
 import { useState } from "react";
 import { deleteSession } from "../engine/actions";
-import { setsOf } from "../engine/query";
+import { isTest, maxFrom, setsOf, topSet } from "../engine/query";
 import type { Data, Session } from "../engine/types";
 import { act, clearUndo, useData } from "../store";
 import { Confirm, Expander, Fill, Row, Screen, T, WideButton } from "../ui/core";
@@ -14,11 +14,17 @@ const describe = (d: Data, s: Session) => {
 		.filter((x) => x.kind === "main")
 		.reduce<(typeof done)[number] | null>((m, x) => (!m || x.weight >= m.weight ? x : m), null);
 	const main = setsOf(d, s.id).filter((x) => x.kind === "main");
+	const cycle = d.cycles[s.cycleId];
+	const lift = program?.days[s.day]?.lift;
+	const top = isTest(cycle, s.round) && cycle && lift ? topSet(d, cycle, lift) : null;
+	const max = top && maxFrom(top);
 	const plan = program?.rounds[s.round]?.sets;
 	return {
-		pcts: main.map((x) => (x.status === "done" ? (plan?.[x.idx]?.pct ?? null) : null)),
+		pcts: main.map((x) =>
+			x.status !== "done" ? null : max ? Math.min(1, x.weight / max) : (plan?.[x.idx]?.pct ?? null),
+		),
 		title: program?.days[s.day]?.name ?? "Workout",
-		detail: `Round ${s.round + 1}, ${best ? `best ${best.weight} ${best.unit} × ${best.reps}, ` : ""}${done.length} ${done.length === 1 ? "set" : "sets"}`,
+		detail: `${isTest(cycle, s.round) ? "Finding your max" : `Round ${s.round + 1}`}, ${best ? `best ${best.weight} ${best.unit} × ${best.reps}, ` : ""}${done.length} ${done.length === 1 ? "set" : "sets"}`,
 		date: new Date(s.endedAt ?? s.startedAt).toLocaleDateString(undefined, {
 			weekday: "short",
 			month: "short",

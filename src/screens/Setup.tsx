@@ -5,9 +5,9 @@ import { convert, increment } from "../engine/maths";
 import { lastCycle, suggestMaxes } from "../engine/query";
 import { sampleData } from "../engine/sample";
 import { LIFTS, type Lift, type Maxes, type Unit } from "../engine/types";
-import { prime } from "../programs/prime";
+import { findMaxes, prime } from "../programs/prime";
 import { act, clearUndo, getData, switchProfile, useProfile } from "../store";
-import { Button, List, NumberRow, Panel, Row, Screen } from "../ui/core";
+import { Button, List, NumberRow, Panel, Row, Screen, WideButton } from "../ui/core";
 
 const NAME: Record<Lift, string> = {
 	squat: "Squat",
@@ -25,6 +25,7 @@ export function Setup({ onDone, onBack }: { onDone: () => void; onBack?: () => v
 	const profile = useProfile();
 	const [prev] = useState(() => lastCycle(d));
 	const [found] = useState(() => (prev ? suggestMaxes(d, prev) : null));
+	const tested = !!prev?.program.rounds.some((r) => r.test);
 	const [unit, setUnit] = useState<Unit>(prev?.unit ?? d.settings.unit);
 	const initial = (u: Unit): Maxes => {
 		const one = (l: Lift) => (found && prev ? convert(found[l].suggested, prev.unit, u) : START[u][l]);
@@ -39,6 +40,10 @@ export function Setup({ onDone, onBack }: { onDone: () => void; onBack?: () => v
 	const why = (l: Lift) => {
 		const f = found?.[l];
 		if (!f || !prev) return null;
+		if (tested)
+			return f.from
+				? `From ${f.from.weight}\u00a0×\u00a0${f.from.reps}${f.from.rpe ? ` at RPE\u00a0${f.from.rpe}` : ""}.`
+				: "Not tested, so this is still a guess.";
 		if (!f.from) return `No all-out sets last cycle, so it stays at ${f.current} ${prev.unit}.`;
 		const set = `${f.from.weight}\u00a0×\u00a0${f.from.reps}`;
 		return f.suggested > f.current
@@ -54,17 +59,25 @@ export function Setup({ onDone, onBack }: { onDone: () => void; onBack?: () => v
 			onDone();
 		}
 	};
+	const find = () => {
+		if (ready && act((x, now) => startCycle(x, findMaxes, unit, maxes, now))) {
+			clearUndo();
+			onDone();
+		}
+	};
 	const sample = () => {
 		if (profile === "mine") switchProfile("test");
 		else if (act((_, now) => sampleData(now))) onDone();
 	};
 	return (
 		<Screen
-			title={prev ? "Your new maxes" : "Your one-rep maxes"}
+			title={tested ? "Your maxes" : prev ? "Your new maxes" : "Your one-rep maxes"}
 			note={
-				prev
-					? "Worked out from last cycle. Change any that look wrong."
-					: "Four numbers, and your whole cycle is worked out from them."
+				tested
+					? "Worked out from your top sets. Change any that look wrong."
+					: prev
+						? "Worked out from last cycle. Change any that look wrong."
+						: "Four numbers, and your whole cycle is worked out from them."
 			}
 			main={{ label: ready ? "Build my cycle" : "Enter all four lifts", onPress: start }}
 			back={onBack ? { icon: ArrowLeft, label: "Back", onPress: onBack } : undefined}
@@ -89,6 +102,14 @@ export function Setup({ onDone, onBack }: { onDone: () => void; onBack?: () => v
 					))}
 				</List>
 			</Panel>
+			{tested ? null : (
+				<Panel
+					title="Not sure of your maxes?"
+					note="Spend the first week finding them. You work up to one hard set on each lift, and the cycle is built from those. The numbers above only set your first, light set."
+				>
+					<WideButton label="Find my maxes first" onPress={find} />
+				</Panel>
+			)}
 		</Screen>
 	);
 }

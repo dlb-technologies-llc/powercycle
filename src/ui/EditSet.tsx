@@ -1,8 +1,23 @@
 import { editSet, setStatus } from "../engine/actions";
 import { increment } from "../engine/maths";
-import { isLight, slotOf, targetRpe } from "../engine/query";
+import { isLight, isRamp, slotOf, TOP_RPE, targetRpe } from "../engine/query";
 import { act, useData } from "../store";
 import { Button, NumberField, NumberPair, Row, Scale, Sheet, WideButton } from "./core";
+
+/** Choose the weight for a set you haven't done yet. Only for ramps, where the jumps are up to you. */
+export function NextWeight({ id }: { id: string }) {
+	const set = useData().sets[id];
+	if (!set) return null;
+	return (
+		<NumberField
+			title="Pick your own weight"
+			label="weight"
+			value={set.weight}
+			step={increment(set.unit)}
+			onChange={(weight) => act((d, now) => editSet(d, id, { weight }, now))}
+		/>
+	);
+}
 
 /** The two numbers that say what you did. */
 export function DidFields({ id }: { id: string }) {
@@ -37,8 +52,9 @@ export function RpeField({ id }: { id: string }) {
 	const session = set && d.sessions[set.sessionId];
 	const cycle = session && d.cycles[session.cycleId];
 	const slot = set && slotOf(cycle, session, set.slot);
-	if (!set || set.kind === "main") return null;
-	const [low, high] = slot && session ? targetRpe(slot, isLight(cycle, session.round)) : [0, 0];
+	const ramp = !!set && isRamp(d, set);
+	if (!set || (set.kind === "main" && !ramp)) return null;
+	const [low, high] = ramp ? TOP_RPE : slot && session ? targetRpe(slot, isLight(cycle, session.round)) : [0, 0];
 	return (
 		<Scale
 			title="RPE"

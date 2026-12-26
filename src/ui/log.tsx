@@ -72,7 +72,15 @@ export function ExerciseLog({ exercise, onPick }: { exercise: Exercise; onPick: 
 	return (
 		<Panel
 			title={exercise.name}
-			side={<Tag>{done.length ? `${done.length} of ${exercise.sets.length} sets` : "Skipped"}</Tag>}
+			side={
+				<Tag>
+					{done.length
+						? exercise.open
+							? `${done.length} sets`
+							: `${done.length} of ${exercise.sets.length} sets`
+						: "Skipped"}
+				</Tag>
+			}
 		>
 			{rows.length ? (
 				<List>
@@ -126,7 +134,7 @@ export const LiftTabs = ({
 						<TabsTrigger key={e.ex} value={String(e.ex)} aria-label={e.name} className="h-full grow px-3">
 							<Text>{e.name}</Text>
 							<Text className="text-muted-foreground text-xs tabular-nums">
-								{`${e.sets.filter((s) => s.status !== "pending").length}/${e.sets.length}`}
+								{`${e.sets.filter((s) => s.status !== "pending").length}${e.open ? "" : `/${e.sets.length}`}`}
 							</Text>
 						</TabsTrigger>
 					))}
