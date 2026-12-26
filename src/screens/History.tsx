@@ -92,7 +92,7 @@ function CardioEntry({ entry: x, open, onPress }: { entry: Cardio; open: boolean
 					{ label: "Time", value: time },
 					...(far ? [{ label: unit === "mi" ? "Miles" : "Km", value: far }] : []),
 					...(x.calories ? [{ label: "Calories", value: String(x.calories) }] : []),
-					...(x.heartRate ? [{ label: "Avg heart rate", value: String(x.heartRate) }] : []),
+					...(x.heartRate ? [{ label: "Avg bpm", value: String(x.heartRate) }] : []),
 				]}
 			/>
 			<Confirm
