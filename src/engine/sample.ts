@@ -2,6 +2,7 @@ import { prime } from "../programs/prime";
 import * as a from "./actions";
 import { activeCycle, activeSession, currentSet, suggestMaxes } from "./query";
 import { type Data, emptyData, type Maxes } from "./types";
+import { addPoints, finishWalk, type Point, startWalk } from "./walk";
 
 const DAY = 86_400_000;
 
@@ -63,5 +64,27 @@ export function sampleData(now: number): Data {
 			8,
 		);
 	}
+	for (const [daysAgo, laps] of [
+		[12, 0.8],
+		[5, 1.4],
+	] as const) {
+		const start = now - daysAgo * DAY;
+		const seconds = laps * 1850;
+		d = addPoints(startWalk(d, start), parkLoop(start, seconds, laps));
+		d = finishWalk(d, start + seconds * 1000);
+	}
 	return d;
 }
+
+/** Laps around the reservoir in Central Park. */
+const parkLoop = (start: number, seconds: number, laps: number): Point[] =>
+	Array.from({ length: Math.floor(seconds / 8) + 1 }, (_, i) => {
+		const angle = ((i * 8) / seconds) * laps * 2 * Math.PI;
+		return {
+			lat: 40.78555 + 0.00305 * Math.sin(angle),
+			lon: -73.9626 + 0.0046 * Math.cos(angle),
+			at: start + i * 8000,
+			accuracy: 5,
+			speed: 1.3,
+		};
+	});

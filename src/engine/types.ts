@@ -86,6 +86,24 @@ const SetLog = z.object({
 	doneAt: z.number().nullable(),
 	updatedAt: z.number(),
 });
+const Walk = z.object({
+	id: z.string(),
+	unit: z.enum(["mi", "km"]),
+	startedAt: z.number(),
+	endedAt: z.number().nullable(),
+	pausedAt: z.number().nullable(),
+	pausedMs: z.number(),
+	meters: z.number(),
+	/** Time spent actually walking, without standing around. */
+	movingMs: z.number(),
+	/** Moving time when each full mile or kilometer was done. */
+	splits: z.array(z.number()),
+	/** Where you went, as compact text. See `routeLines`. */
+	route: z.string(),
+	/** The last place that counted. */
+	last: z.object({ lat: z.number(), lon: z.number(), at: z.number() }).nullable(),
+	updatedAt: z.number(),
+});
 const Settings = z.object({
 	unit: Unit,
 	bar: z.number().min(0),
@@ -101,6 +119,7 @@ export const Data = z.object({
 	cycles: z.record(z.string(), Cycle),
 	sessions: z.record(z.string(), Session),
 	sets: z.record(z.string(), SetLog),
+	walks: z.record(z.string(), Walk).default({}),
 });
 
 export type Unit = z.infer<typeof Unit>;
@@ -111,6 +130,7 @@ export type Maxes = z.infer<typeof Maxes>;
 export type Cycle = z.infer<typeof Cycle>;
 export type Session = z.infer<typeof Session>;
 export type SetLog = z.infer<typeof SetLog>;
+export type Walk = z.infer<typeof Walk>;
 export type Settings = z.infer<typeof Settings>;
 export type Rest = z.infer<typeof Rest>;
 export type Data = z.infer<typeof Data>;
@@ -128,6 +148,7 @@ export const emptyData = (): Data => ({
 	cycles: {},
 	sessions: {},
 	sets: {},
+	walks: {},
 });
 
 /** Your own training, or a separate place to try things. Each has its own data. */

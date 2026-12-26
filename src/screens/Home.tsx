@@ -1,4 +1,4 @@
-import { History, Play, Settings as SettingsIcon, SkipForward } from "lucide-react-native";
+import { Footprints, History, Play, Settings as SettingsIcon, SkipForward } from "lucide-react-native";
 import { useState } from "react";
 import * as a from "../engine/actions";
 import { percentOf } from "../engine/maths";
@@ -15,17 +15,21 @@ import {
 	workoutState,
 } from "../engine/query";
 import type { Cycle, Slot } from "../engine/types";
+import { activeWalk, distance, startWalk } from "../engine/walk";
 import { askToNotify } from "../rest-alert";
 import { act, clearUndo, useData } from "../store";
-import { type Action, Choice, List, Panel, Screen, Tag } from "../ui/core";
+import { readyToWalk } from "../track";
+import { type Action, Choice, List, Notice, Panel, Screen, Tag } from "../ui/core";
 import { CycleTable, HeatBars, load } from "../ui/log";
 
-type Go = (to: "workout" | "history" | "settings" | "setup") => void;
+type Go = (to: "workout" | "walk" | "history" | "settings" | "setup") => void;
 type Spot = { round: number; day: number };
 
 export function Home({ cycle, open, go }: { cycle: Cycle; open: boolean; go: Go }) {
 	const d = useData();
 	const next = nextWorkout(d, cycle);
+	const walk = activeWalk(d);
+	const [problem, setProblem] = useState<string | null>(null);
 	const [picked, setPicked] = useState<Spot | null>(null);
 	// Your picks for today. Until you touch them, they follow what you did last time.
 	const [second, setSecond] = useState<string | null>(null);
@@ -60,6 +64,16 @@ export function Home({ cycle, open, go }: { cycle: Cycle; open: boolean; go: Go 
 		const p = prefill(d, cycle, day.lift, slot, name, light);
 		// Until the main lift is tested there's nothing honest to show for a new exercise.
 		return testing && !p.last ? "" : load(p.weight, p.reps);
+	};
+	const goWalk = async () => {
+		if (!walk) {
+			const wrong = await readyToWalk().catch((e) => (e instanceof Error ? e.message : String(e)));
+			setProblem(wrong);
+			if (wrong) return;
+			await askToNotify().catch(() => {});
+			if (!act(startWalk)) return;
+		}
+		go("walk");
 	};
 	const isNext = next && at && next.round === at.round && next.day === at.day;
 	const others: Action[] =
@@ -99,12 +113,20 @@ export function Home({ cycle, open, go }: { cycle: Cycle; open: boolean; go: Go 
 					? { label: live ? "Continue" : "Start workout", icon: Play, onPress: start }
 					: { label: wasTest ? "See my maxes" : "Set new maxes", onPress: () => go("setup") }
 			}
-			others={others}
+			others={[
+				...others,
+				{
+					label: walk ? `Walk, ${distance(walk)} ${walk.unit}` : "Start a walk",
+					icon: Footprints,
+					onPress: () => void goWalk(),
+				},
+			]}
 			tools={[
 				{ icon: History, label: "History", onPress: () => go("history") },
 				{ icon: SettingsIcon, label: "Settings", onPress: () => go("settings") },
 			]}
 		>
+			{problem ? <Notice>{problem}</Notice> : null}
 			{testing ? (
 				<Panel title="Main lift" note="Start light and add weight each set. Stop at a hard set of 3, about RPE 8 or 9.">
 					<List>

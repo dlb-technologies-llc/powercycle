@@ -10,7 +10,7 @@ const SCALE: [number, [number, number, number]][] = [
 	[0.95, [254, 164, 110]],
 	[1, [254, 207, 146]],
 ];
-const LIGHT = "#f7f3ee";
+export const LIGHT = "#f7f3ee";
 const DARK = "#0d0a13";
 /** The color for a share of max, from 0 to 1. */
 export function heat(pct: number) {

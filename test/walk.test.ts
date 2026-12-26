@@ -1,0 +1,84 @@
+import { expect, test } from "bun:test";
+import { emptyData } from "../src/engine/types";
+import * as w from "../src/engine/walk";
+
+const T = 1_800_000_000_000;
+const NORTH = 1 / 111_195; // degrees of latitude in a meter
+const at = (meters: number, sec: number, more: Partial<w.Point> = {}): w.Point => ({
+	lat: 40.78 + meters * NORTH,
+	lon: -73.96,
+	at: T + sec * 1000,
+	accuracy: 5,
+	speed: 1.4,
+	...more,
+});
+const only = (d: ReturnType<typeof emptyData>) => Object.values(d.walks)[0] ?? expect.unreachable();
+/** Walks straight at 1.4 m/s, one point every 2 seconds. */
+const walk = (sec: number) => Array.from({ length: sec / 2 + 1 }, (_, i) => at(i * 2.8, i * 2));
+const begun = () => w.startWalk(emptyData(), T);
+
+test("a steady walk has the right distance, time, pace and splits", () => {
+	const d = w.finishWalk(w.addPoints(begun(), walk(2400)), T + 2_400_000);
+	const x = only(d);
+	expect(x.meters).toBeGreaterThan(3340);
+	expect(x.meters).toBeLessThan(3362);
+	expect(w.walkMs(x, 0)).toBe(2_400_000);
+	expect(w.distance(x)).toBe("2.09");
+	expect(w.clock(w.walkPace(x) ?? 0)).toStartWith("19:0");
+	expect(w.splitTimes(x).map((ms) => Math.round(ms / 10_000))).toEqual([115, 115]);
+});
+
+test("standing still adds nothing, however much GPS wanders", () => {
+	let seed = 3;
+	const wobble = () => {
+		seed = (seed * 16807) % 2147483647;
+		return (seed / 2147483647 - 0.5) * 16;
+	};
+	const still = Array.from({ length: 300 }, (_, i) =>
+		at(wobble(), i * 2, { lon: -73.96 + wobble() * NORTH, accuracy: 12, speed: 0 }),
+	);
+	expect(only(w.addPoints(begun(), still)).meters).toBe(0);
+});
+
+test("jumps, poor fixes and late or repeated points are ignored", () => {
+	const good = w.addPoints(begun(), walk(60));
+	expect(w.addPoints(good, [at(900, 62)])).toBe(good);
+	expect(w.addPoints(good, [at(120, 80, { accuracy: 80 })])).toBe(good);
+	expect(w.addPoints(good, [at(20, 10)])).toBe(good);
+	// It picks up again afterwards.
+	expect(only(w.addPoints(good, [at(900, 62), at(98, 70)])).meters).toBeCloseTo(98, 0);
+});
+
+test("standing around doesn't slow your pace", () => {
+	const x = only(w.addPoints(begun(), [...walk(600), at(850, 1200)]));
+	expect(x.movingMs).toBeLessThan(630_000);
+});
+
+test("a pause leaves out its time and wherever you went", () => {
+	let d = w.pauseWalk(w.addPoints(begun(), walk(100)), T + 100_000);
+	expect(w.addPoints(d, [at(300, 200)])).toBe(d);
+	d = w.resumeWalk(d, T + 700_000);
+	d = w.addPoints(d, [at(1000, 700), at(1014, 710), at(1028, 720)]);
+	const x = only(w.finishWalk(d, T + 720_000));
+	// Up to one step is lost at each stop.
+	expect(x.meters).toBeGreaterThan(158);
+	expect(x.meters).toBeLessThanOrEqual(168.1);
+	expect(w.walkMs(x, 0)).toBe(120_000);
+	expect(w.routeLines(x.route).map((l) => l.length)).toHaveLength(2);
+});
+
+test("the route comes back where it was", () => {
+	const lines = w.routeLines(only(w.addPoints(begun(), walk(600))).route);
+	const [first, last] = [lines[0]?.[0], lines[0]?.at(-1)];
+	expect(first).toEqual([40.78, -73.96]);
+	expect(last?.[0]).toBeCloseTo(40.78 + 840 * NORTH, 4);
+});
+
+test("a walk that went nowhere isn't kept, and a forgotten one ends where you stopped", () => {
+	expect(w.finishWalk(begun(), T + 60_000).walks).toEqual({});
+	const d = w.addPoints(begun(), walk(600));
+	expect(w.closeStaleWalk(d, T + 3_600_000)).toBe(d);
+	const end = only(w.closeStaleWalk(d, T + 5 * 3_600_000)).endedAt ?? 0;
+	expect(end).toBeGreaterThan(T + 590_000);
+	expect(end).toBeLessThanOrEqual(T + 600_000);
+});

@@ -22,15 +22,19 @@ export const MIGRATIONS = [
 		doneAt INTEGER, updatedAt INTEGER NOT NULL);`,
 	"ALTER TABLE set_log ADD COLUMN restedSec INTEGER;",
 	"ALTER TABLE set_log ADD COLUMN rpe REAL;",
+	`CREATE TABLE walk (id TEXT PRIMARY KEY, unit TEXT NOT NULL, startedAt INTEGER NOT NULL, endedAt INTEGER,
+		pausedAt INTEGER, pausedMs INTEGER NOT NULL, meters REAL NOT NULL, movingMs INTEGER NOT NULL,
+		splits TEXT NOT NULL, route TEXT NOT NULL, last TEXT, updatedAt INTEGER NOT NULL);`,
 ];
 
 const TABLES = {
 	cycles: { table: "cycle", json: ["program", "maxes"], bool: [] },
 	sessions: { table: "session", json: [], bool: ["passed"] },
 	sets: { table: "set_log", json: [], bool: ["amrap"] },
+	walks: { table: "walk", json: ["splits", "last"], bool: [] },
 } as const satisfies Record<string, { table: string; json: readonly string[]; bool: readonly string[] }>;
 type Name = keyof typeof TABLES;
-const NAMES: Name[] = ["cycles", "sessions", "sets"];
+const NAMES: Name[] = ["cycles", "sessions", "sets", "walks"];
 
 const encode = (v: unknown): string | number | null => {
 	if (v === null || typeof v === "string" || typeof v === "number") return v;

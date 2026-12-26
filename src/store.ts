@@ -2,8 +2,10 @@ import { useSyncExternalStore } from "react";
 import { closeStale, revert } from "./engine/actions";
 import { sampleData } from "./engine/sample";
 import { type Data, defaultSettings, type Profile } from "./engine/types";
+import { activeWalk, addPoints, closeStaleWalk } from "./engine/walk";
 import { syncRestAlert } from "./rest-alert";
 import { lastProfile, openData, rememberProfile, saveData } from "./storage/driver";
+import { onPoints, syncTracking } from "./track";
 
 let data: Data;
 let profile: Profile = "mine";
@@ -19,12 +21,15 @@ const subscribe = (l: () => void) => {
 };
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
+/** Closes anything you walked away from. */
+export const tidy = (d: Data, now: number) => closeStaleWalk(closeStale(d, now), now);
+
 function use(next: Profile) {
 	data = openData(next);
 	profile = next;
 	undos = [];
 	// Rest and bar defaults come from the app, not from saved settings.
-	commit(closeStale({ ...data, settings: defaultSettings(data.settings.unit) }, Date.now()));
+	commit(tidy({ ...data, settings: defaultSettings(data.settings.unit) }, Date.now()));
 	if (next === "test" && !Object.keys(data.cycles).length) commit(sampleData(Date.now()));
 }
 export function open() {
@@ -35,9 +40,15 @@ export function open() {
 		if (last === "mine") throw e;
 		use("mine"); // a broken test profile must never lock you out of your own training
 	}
+	syncWalk();
 }
 /** Swaps to the other profile's data. If it can't be opened, you stay where you are. */
 export function switchProfile(next: Profile): boolean {
+	if (activeWalk(data)) {
+		error = "Finish your walk first, so it's saved in the right place.";
+		emit();
+		return false;
+	}
 	try {
 		use(next);
 		rememberProfile(next);
@@ -65,9 +76,22 @@ function commit(next: Data): boolean {
 	data = next;
 	error = null;
 	if (prev.rest !== next.rest) syncRestAlert(next);
+	if (prev.walks !== next.walks) syncWalk();
 	emit();
 	return true;
 }
+
+const syncWalk = () => {
+	const walk = activeWalk(data);
+	syncTracking(!!walk && walk.pausedAt === null, (e) => {
+		error = `Your walk isn't being measured. ${message(e)}`;
+		emit();
+	});
+};
+// Points arrive here even with the screen off.
+onPoints((points) => {
+	if (data) act((d) => addPoints(d, points));
+});
 
 type Action = (d: Data, now: number) => Data;
 export const act = (action: Action) => commit(action(data, Date.now()));

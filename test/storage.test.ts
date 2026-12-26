@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import * as a from "../src/engine/actions";
 import { activeSession, currentSet } from "../src/engine/query";
 import { emptyData } from "../src/engine/types";
+import { addPoints, pauseWalk, startWalk } from "../src/engine/walk";
 import { prime } from "../src/programs/prime";
 import { type Db, load, MIGRATIONS, migrate, save } from "../src/storage/sql";
 
@@ -34,6 +35,10 @@ test("everything survives a restart, including changes, deletes and undo", () =>
 	const set = currentSet(d, session) ?? expect.unreachable();
 	const before = d;
 	step(a.completeSet(a.editSet(d, set.id, { weight: 62.5, reps: 9 }, T), set.id, T));
+	step(startWalk(d, T));
+	step(addPoints(d, [{ lat: 40.78, lon: -73.96, at: T, accuracy: 5, speed: 1 }]));
+	step(addPoints(d, [{ lat: 40.7802, lon: -73.96, at: T + 20_000, accuracy: 5, speed: 1 }]));
+	step(pauseWalk(d, T + 30_000));
 	step(before);
 	step(a.deleteSession(d, session.id));
 });

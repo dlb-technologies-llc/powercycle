@@ -3,7 +3,7 @@
 		"name": "PowerCycle",
 		"slug": "powercycle",
 		"scheme": "powercycle",
-		"version": "0.7.0",
+		"version": "0.8.0",
 		"orientation": "portrait",
 		"icon": "./assets/icon.png",
 		"userInterfaceStyle": "dark",
@@ -14,7 +14,7 @@
 		},
 		"android": {
 			"package": "dev.powercycle.app",
-			"versionCode": 8,
+			"versionCode": 9,
 			"permissions": ["android.permission.USE_EXACT_ALARM", "android.permission.VIBRATE"],
 			"adaptiveIcon": {
 				"backgroundColor": "#0d0a13",
@@ -45,6 +45,11 @@
 					"image": "./assets/icon-foreground.png",
 					"imageWidth": 220
 				}
+			],
+			"@maplibre/maplibre-react-native",
+			[
+				"expo-location",
+				{ "isAndroidForegroundServiceEnabled": true, "androidForegroundServiceIcon": "./assets/icon-mono.png" }
 			]
 		],
 		"extra": {

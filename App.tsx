@@ -10,15 +10,16 @@ import { AppState, BackHandler, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { Uniwind } from "uniwind";
 import "./src/global.css";
-import { closeStale } from "./src/engine/actions";
 import { activeCycle, activeSession } from "./src/engine/query";
+import { activeWalk } from "./src/engine/walk";
 import { setUpRestAlert } from "./src/rest-alert";
 import { History } from "./src/screens/History";
 import { Home } from "./src/screens/Home";
 import { Settings } from "./src/screens/Settings";
 import { Setup } from "./src/screens/Setup";
+import { Walk } from "./src/screens/Walk";
 import { Workout } from "./src/screens/Workout";
-import { act, dismissError, getData, open, switchProfile, useData, useError, useProfile } from "./src/store";
+import { act, dismissError, getData, open, switchProfile, tidy, useData, useError, useProfile } from "./src/store";
 import { ErrorBanner, Screen as Page, Strip, T } from "./src/ui/core";
 import { watchForUpdates } from "./src/updates";
 
@@ -32,7 +33,7 @@ try {
 }
 setUpRestAlert().catch((e) => console.warn("Rest alert setup:", e));
 
-type Screen = "home" | "workout" | "history" | "settings" | "setup";
+type Screen = "home" | "workout" | "walk" | "history" | "settings" | "setup";
 
 export default function App() {
 	const [ready, fontError] = useFonts({ Geist_400Regular, Geist_500Medium, Geist_600SemiBold, Geist_700Bold });
@@ -75,10 +76,16 @@ function Main() {
 	const d = useData();
 	const error = useError();
 	// Reopening mid-workout goes straight back to the set.
-	const [screen, go] = useState<Screen>(() => (activeSession(getData()) ? "workout" : "home"));
+	const [screen, go] = useState<Screen>(() =>
+		activeSession(getData()) ? "workout" : activeWalk(getData()) ? "walk" : "home",
+	);
 	const cycle = activeCycle(d);
 	const session = activeSession(d);
 	const home = () => go("home");
+	// Kept after it ends, so you see the result.
+	const walking = activeWalk(d)?.id;
+	const [walkId, setWalkId] = useState(walking);
+	if (walking && walking !== walkId) setWalkId(walking);
 
 	useEffect(() => {
 		const back = BackHandler.addEventListener("hardwareBackPress", () => {
@@ -90,7 +97,7 @@ function Main() {
 	}, [screen, cycle]);
 	useEffect(() => {
 		const sub = AppState.addEventListener("change", (state) => {
-			if (state === "active") act(closeStale);
+			if (state === "active") act(tidy);
 		});
 		return () => sub.remove();
 	}, []);
@@ -101,6 +108,8 @@ function Main() {
 		<Setup key="first" onDone={home} />
 	) : screen === "workout" && session ? (
 		<Workout session={session} onLeave={home} />
+	) : screen === "walk" && walkId ? (
+		<Walk key={walkId} id={walkId} onLeave={home} />
 	) : screen === "history" ? (
 		<History onBack={home} />
 	) : screen === "settings" ? (
