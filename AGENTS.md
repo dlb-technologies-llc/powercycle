@@ -41,6 +41,8 @@ Read `README.md` first for the layout and checks. The rules that matter:
 - Look like a training log for experienced lifters: no illustrations, no jargon, no settings for things the app can work out.
 - Navigation is a small switch in `App.tsx`, on purpose. There's no Expo Router.
 - Finding maxes is its own one-round cycle (`findMaxes` in `prime.ts`, `test: true`). The main lift is an open ramp: each finished set offers one more until you name your top set. This is the one place RPE feeds a number, because it's how the max is estimated.
+- Walks (`src/engine/walk.ts`) are separate from the cycle and never change weights. `src/track.ts` feeds them GPS points through an Android foreground service, so "only while using the app" is enough; don't ask for background location.
+- Routes stay on the phone. The map loads street tiles from OpenFreeMap, which is the only thing a walk sends for.
 - Never edit a shipped migration in `src/storage/sql.ts`. Add a new one.
 
 ## Expo Services

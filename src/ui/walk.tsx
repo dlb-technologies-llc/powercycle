@@ -13,7 +13,10 @@ export function WalkLog({ walk, now = 0, big }: { walk: Walk; now?: number; big?
 	const name = walk.unit === "mi" ? "Mile" : "Kilometer";
 	const items = [
 		{ label: "Time", value: clock(time) },
-		{ label: `Pace per ${name.toLowerCase()}`, value: pace ? clock(pace) : "–" },
+		{
+			label: big ? `Pace per ${name.toLowerCase()}` : `Per ${name === "Mile" ? "mile" : "km"}`,
+			value: pace ? clock(pace) : "–",
+		},
 	];
 	return (
 		<Stack gap="m">

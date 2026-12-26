@@ -5,6 +5,7 @@ A powerlifting app that tells you the next set and gets out of the way. It works
 - A workout is the main lift and a second lift. Extras are optional.
 - One tap logs a set, starts the rest timer and fills in the next one.
 - Skipped work is recorded as skipped and never piles up.
+- Walks are measured with GPS, with a map, pace and splits.
 
 ## Run it
 
