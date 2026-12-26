@@ -17,13 +17,15 @@ export interface Exercise {
 	kind: SetLog["kind"];
 	slot: string;
 	sets: SetLog[];
+	/** A ramp with no set number of sets. */
+	open: boolean;
 }
 export function exercisesOf(d: Data, sessionId: string): Exercise[] {
 	const out: Exercise[] = [];
 	for (const s of setsOf(d, sessionId)) {
 		let e = out.find((x) => x.ex === s.ex);
 		if (!e) {
-			e = { ex: s.ex, name: s.exercise, kind: s.kind, slot: s.slot, sets: [] };
+			e = { ex: s.ex, name: s.exercise, kind: s.kind, slot: s.slot, sets: [], open: isRamp(d, s) };
 			out.push(e);
 		}
 		e.sets.push(s);
@@ -54,6 +56,52 @@ export function nextWorkout(d: Data, cycle: Cycle) {
 		for (let day = 0; day < cycle.program.days.length; day++)
 			if (workoutState(d, cycle, round, day) === "open") return { round, day };
 	return null;
+}
+
+export const isTest = (cycle: Cycle | undefined, round: number) => !!cycle?.program.rounds[round]?.test;
+/** A main lift set in a workout that's finding your max. */
+export const isRamp = (d: Data, s: SetLog) => {
+	const session = d.sessions[s.sessionId];
+	return s.kind === "main" && !!session && isTest(d.cycles[session.cycleId], session.round);
+};
+/** What a set says your max is, counting the reps you had left. With no RPE, it assumes you had none. */
+export const maxFrom = (s: SetLog) =>
+	roundTo(estimateMax(s.weight, s.reps + (s.rpe === null ? 0 : Math.floor(10 - s.rpe))), increment(s.unit));
+/** Your heaviest set while finding a max. Estimates are unreliable above 10 reps, so those don't count. */
+export function topSet(d: Data, cycle: Cycle, lift: Lift): SetLog | null {
+	return (
+		Object.values(d.sets)
+			.filter((s) => {
+				const session = d.sessions[s.sessionId];
+				return (
+					s.status === "done" &&
+					s.reps >= 1 &&
+					s.reps <= 10 &&
+					session?.cycleId === cycle.id &&
+					cycle.program.days[session.day]?.lift === lift &&
+					isRamp(d, s)
+				);
+			})
+			.sort((a, b) => b.weight - a.weight || maxFrom(b) - maxFrom(a))[0] ?? null
+	);
+}
+/** The max to work from: the one you just tested, or the one the cycle started with. */
+const workingMax = (d: Data, cycle: Cycle, lift: Lift) => {
+	const top = topSet(d, cycle, lift);
+	return top ? maxFrom(top) : cycle.maxes[lift];
+};
+export const TOP_RPE: [number, number] = [8, 9];
+/** The next set of a ramp, scaled from what you just lifted. Once a set is hard, only the smallest jump. */
+export function rampNext(cycle: Cycle, round: number, last: SetLog) {
+	const ramp = cycle.program.rounds[round]?.sets ?? [];
+	const [from, to] = [ramp[last.idx], ramp[last.idx + 1]];
+	const step = increment(last.unit);
+	const hard = last.rpe !== null && last.rpe >= TOP_RPE[0];
+	const grow = from && to && !hard ? to.pct / from.pct : 1;
+	return {
+		weight: Math.max(last.weight + step, roundTo(last.weight * grow, step)),
+		reps: (to ?? ramp.at(-1))?.reps ?? 3,
+	};
 }
 
 export const isLight = (cycle: Cycle | undefined, round: number) => !!cycle?.program.rounds[round]?.light;
@@ -98,7 +146,7 @@ export function prefill(d: Data, cycle: Cycle, lift: Lift, slot: Slot, exercise:
 	if (!latest) {
 		const pct = slot.options.find((o) => o.name === exercise)?.pct ?? slot.pct;
 		return lighten({
-			weight: percentOf(cycle.maxes[lift], pct, cycle.unit),
+			weight: percentOf(workingMax(d, cycle, lift), pct, cycle.unit),
 			reps: slot.reps[0],
 			why: "guess",
 			last: null,
@@ -137,6 +185,10 @@ export function suggestMaxes(d: Data, cycle: Cycle): Record<Lift, MaxSuggestion>
 	const est = (s: SetLog) => estimateMax(s.weight, s.reps);
 	const one = (lift: Lift): MaxSuggestion => {
 		const current = cycle.maxes[lift];
+		if (cycle.program.rounds.some((r) => r.test)) {
+			const top = topSet(d, cycle, lift);
+			return { current, suggested: top ? maxFrom(top) : current, from: top };
+		}
 		const tries = Object.values(d.sets).filter((s) => {
 			const session = d.sessions[s.sessionId];
 			return (

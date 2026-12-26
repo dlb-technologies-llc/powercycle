@@ -29,6 +29,8 @@ const Program = z.object({
 			name: z.string(),
 			/** A recovery week: half the second lift and accessory work, lighter, and easier. */
 			light: z.boolean().default(false),
+			/** Finds your maxes: work up set by set, as many as it takes, to one hard set. `sets` is the usual ramp. */
+			test: z.boolean().default(false),
 			sets: z.array(z.object({ pct: z.number(), reps: z.number().int(), amrap: z.boolean() })),
 		}),
 	),

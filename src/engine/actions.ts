@@ -1,5 +1,17 @@
 import { percentOf } from "./maths";
-import { activeCycle, currentSet, isLight, preferredExercise, prefill, setCount, setsOf } from "./query";
+import {
+	activeCycle,
+	currentSet,
+	isLight,
+	isRamp,
+	isTest,
+	preferredExercise,
+	prefill,
+	rampNext,
+	setCount,
+	setsOf,
+	slotOf,
+} from "./query";
 import type { Cycle, Data, Maxes, Program, Session, SetLog, Settings, Slot, Unit } from "./types";
 import { defaultSettings } from "./types";
 
@@ -87,7 +99,8 @@ export function planSession(d: Data, cycle: Cycle, round: number, day: number, n
 	const plan = cycle.program.days[day];
 	const sets = cycle.program.rounds[round]?.sets;
 	if (!plan || !sets) return { session, sets: [] };
-	const main: SetLog[] = sets.map((s, idx) => {
+	// A ramp starts with one set and grows from what you lift.
+	const main: SetLog[] = (isTest(cycle, round) ? sets.slice(0, 1) : sets).map((s, idx) => {
 		// You can't lift less than the bar.
 		const bar = d.settings.unit === cycle.unit ? d.settings.bar : 0;
 		const weight = Math.max(bar, percentOf(cycle.maxes[plan.lift], s.pct, cycle.unit));
@@ -173,11 +186,26 @@ export function endRest(d: Data, now: number): Data {
 	return s ? { ...recordRest(d, (now - (s.doneAt ?? now)) / 1000, now), rest: null } : d;
 }
 
+/** While finding a max there's always one more set, until you say the last one was your top set. */
+const addRampSet = (d: Data, s: SetLog, now: number): Data => {
+	const session = d.sessions[s.sessionId];
+	const cycle = session && d.cycles[session.cycleId];
+	if (!session || !cycle || !isRamp(d, s)) return d;
+	const { weight, reps } = rampNext(cycle, session.round, s);
+	const idx = s.idx + 1;
+	const pct = cycle.program.rounds[session.round]?.sets[idx]?.pct ?? 1;
+	const fresh = { id: newId(), idx, weight, reps, planWeight: weight, planReps: reps, planRepsMax: reps };
+	const restSec = pct < 0.7 ? Math.min(60, d.settings.restMain) : d.settings.restMain;
+	return putSets(d, [
+		{ ...s, ...fresh, restSec, rpe: null, restedSec: null, status: "pending", doneAt: null, updatedAt: now },
+	]);
+};
+
 export function completeSet(d: Data, setId: string, now: number): Data {
 	const s = d.sets[setId];
 	if (s?.status !== "pending") return d;
 	const next = refocus(
-		putSets(endRest(d, now), [{ ...s, status: "done", doneAt: now, updatedAt: now }]),
+		addRampSet(putSets(endRest(d, now), [{ ...s, status: "done", doneAt: now, updatedAt: now }]), s, now),
 		s.sessionId,
 		now,
 	);
@@ -200,6 +228,13 @@ export function editSet(
 	const { rpe: _, ...load } = change;
 	const carries = s.kind !== "main" && Object.keys(load).length > 0 && after.every((x) => x.status !== "done");
 	const rest = carries ? after.filter((x) => x.status === "pending") : [];
+	const session = d.sessions[s.sessionId];
+	const cycle = session && d.cycles[session.cycleId];
+	const up = after[0];
+	if (session && cycle && isRamp(d, s) && s.status === "done" && after.length === 1 && up?.status === "pending") {
+		const { weight, reps } = rampNext(cycle, session.round, next);
+		return putSets(d, [next, { ...up, weight, reps, planWeight: weight, updatedAt: now }]);
+	}
 	return putSets(d, [next, ...rest.map((x) => ({ ...x, ...load, updatedAt: now }))]);
 }
 
@@ -211,11 +246,16 @@ export function setStatus(d: Data, setId: string, status: "done" | "skipped", no
 	return refocus(putSets(d, [{ ...s, status, doneAt, updatedAt: now }]), s.sessionId, now);
 }
 
-const skip = (d: Data, sets: SetLog[], now: number) =>
-	putSets(
-		d,
-		sets.filter((s) => s.status === "pending").map((s) => ({ ...s, status: "skipped" as const, updatedAt: now })),
+const skip = (d: Data, sets: SetLog[], now: number): Data => {
+	const pending = sets.filter((s) => s.status === "pending");
+	// The next set of a ramp was only an offer, so stopping there isn't skipping anything.
+	const offered = pending.filter((s) => s.idx > 0 && isRamp(d, s)).map((s) => s.id);
+	const kept = Object.fromEntries(Object.entries(d.sets).filter(([id]) => !offered.includes(id)));
+	return putSets(
+		offered.length ? { ...d, sets: kept } : d,
+		pending.filter((s) => !offered.includes(s.id)).map((s) => ({ ...s, status: "skipped" as const, updatedAt: now })),
 	);
+};
 
 export function skipSet(d: Data, setId: string, now: number): Data {
 	const s = d.sets[setId];
@@ -231,6 +271,21 @@ export function skipExercise(d: Data, sessionId: string, ex: number, now: number
 		sessionId,
 		now,
 	);
+}
+/** Your last ramp set was the top one. The rest of the workout now uses the max it points to. */
+export function finishRamp(d: Data, sessionId: string, now: number): Data {
+	const session = d.sessions[sessionId];
+	const cycle = session && d.cycles[session.cycleId];
+	const day = cycle?.program.days[session?.day ?? -1];
+	if (!session || !cycle || !day) return d;
+	const next = skipExercise(d, sessionId, 0, now);
+	const refilled = setsOf(next, sessionId).flatMap((s) => {
+		const slot = slotOf(cycle, session, s.slot);
+		if (s.status !== "pending" || !slot) return [];
+		const { weight, reps } = prefill(next, cycle, day.lift, slot, s.exercise, isLight(cycle, session.round));
+		return [{ ...s, weight, reps, planWeight: weight, updatedAt: now }];
+	});
+	return putSets(next, refilled);
 }
 export function skipRemaining(d: Data, sessionId: string, now: number): Data {
 	return { ...skip(d, setsOf(d, sessionId), now), rest: null };

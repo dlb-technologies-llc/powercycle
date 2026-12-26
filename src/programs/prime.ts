@@ -32,21 +32,25 @@ export const prime: Program = {
 		{
 			name: "Fives",
 			light: false,
+			test: false,
 			sets: [set(0.45, 10), set(0.55, 5), set(0.65, 5), set(0.75, 5), set(0.85, 5), set(0.85, 5, true)],
 		},
 		{
 			name: "Threes",
 			light: false,
+			test: false,
 			sets: [set(0.5, 8), set(0.6, 3), set(0.7, 3), set(0.8, 3), set(0.9, 3), set(0.9, 3, true)],
 		},
 		{
 			name: "Peak",
 			light: false,
+			test: false,
 			sets: [set(0.5, 10), set(0.7, 5), set(0.8, 3), set(0.85, 2), set(0.9, 1), set(0.95, 1, true)],
 		},
 		{
 			name: "Deload",
 			light: true,
+			test: false,
 			sets: [set(0.5, 10), set(0.6, 8), set(0.7, 5), set(0.7, 5), set(0.7, 5), set(0.7, 5)],
 		},
 	],
@@ -128,6 +132,25 @@ export const prime: Program = {
 				extra("press-curls", 0.3, [8, 15], [o("Preacher curl"), ...CURLS.slice(0, 2)]),
 				extra("press-triceps", 0.3, [8, 15], TRICEPS),
 			],
+		},
+	],
+};
+
+const ramp = (pct: number, reps: number) => ({ pct, reps, amrap: false });
+/**
+ * For when you don't know your maxes: one workout per lift, working up to a hard set of 3 at RPE 8 to 9.
+ * That estimates a max closely without attempting one, which suits someone coming back from a break.
+ * Second lifts and accessories are kept light. The percentages are of a rough guess and only shape the jumps.
+ */
+export const findMaxes: Program = {
+	...prime,
+	id: "prime-find-maxes",
+	rounds: [
+		{
+			name: "Find your maxes",
+			light: true,
+			test: true,
+			sets: [ramp(0.4, 5), ramp(0.55, 5), ramp(0.7, 3), ramp(0.8, 3), ramp(0.87, 3), ramp(0.92, 3)],
 		},
 	],
 };
