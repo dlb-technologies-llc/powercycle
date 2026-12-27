@@ -9,6 +9,9 @@ ABIS="${ABIS:-arm64-v8a}"
 WORK="$PWD/.build"
 in_docker() { docker run --rm -u "$(id -u):$(id -g)" -e HOME=/work/home -e GRADLE_USER_HOME=/work/gradle -v "$WORK:/work" -v "$KEYS:/keys" "$@"; }
 
+# Updates only reach an APK with the same runtimeVersion, so each new APK starts its own.
+bun -e 'const { version, runtimeVersion } = require("./app.json").expo; if (version !== runtimeVersion) { console.error(`Set version and runtimeVersion to the same new number in app.json (now ${version} and ${runtimeVersion}).`); process.exit(1); }'
+
 mkdir -p "$WORK/app" "$WORK/home" "$WORK/gradle" "$KEYS"
 chmod 700 "$KEYS"
 if [ ! -f "$KEYS/release.keystore" ]; then

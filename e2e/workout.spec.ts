@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import app from "../app.json" with { type: "json" };
 
 const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true });
 /** Quick, but slower than a double tap. */
@@ -246,4 +247,9 @@ test("without a cycle, home still reaches everything, and your exercise picks su
 	await tap(page, "Set up my cycle");
 	await tap(page, "Back");
 	await expect(button(page, "Set up my cycle")).toBeVisible();
+});
+
+test("settings shows the version number", async ({ page }) => {
+	await tap(page, "Settings");
+	await expect(page.getByText(`Version ${app.expo.version}`, { exact: true })).toBeVisible();
 });

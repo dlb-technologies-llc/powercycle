@@ -1,5 +1,6 @@
 import * as Updates from "expo-updates";
 import { AppState } from "react-native";
+import app from "../app.json";
 
 const shortDate = (d: Date) =>
 	d.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -21,6 +22,6 @@ export const watchForUpdates = () => {
 export const useUpdateReady = () => Updates.useUpdates().isUpdatePending;
 export const restart = () => Updates.reloadAsync();
 export const versionNote = () => {
-	const { runtimeVersion, createdAt, isEmbeddedLaunch } = Updates;
-	return `Version ${runtimeVersion ?? "unknown"}${createdAt && !isEmbeddedLaunch ? `, updated ${shortDate(createdAt)}` : ""}`;
+	const { createdAt, isEmbeddedLaunch } = Updates;
+	return `Version ${app.expo.version}${createdAt && !isEmbeddedLaunch ? `, updated ${shortDate(createdAt)}` : ""}`;
 };

@@ -68,9 +68,7 @@
 			}
 		},
 		"owner": "davidlbowman",
-		"runtimeVersion": {
-			"policy": "appVersion"
-		},
+		"runtimeVersion": "0.9.0",
 		"updates": {
 			"url": "https://u.expo.dev/295810fc-12c8-4fd9-b2fb-1a51cc14be08",
 			"requestHeaders": {

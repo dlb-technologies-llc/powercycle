@@ -19,12 +19,11 @@ import { sampleData } from "../engine/sample";
 import { type Data, emptyData } from "../engine/types";
 import { canConnect, connectCardio } from "../health";
 import { act, clearUndo, switchProfile, useData, useProfile } from "../store";
-import { Confirm, Notice, Panel, Screen, WideButton } from "../ui/core";
+import { Confirm, Notice, Panel, Screen, T, WideButton } from "../ui/core";
 import { checkForUpdate, restart, useUpdateReady, versionNote } from "../updates";
 
 export function Settings({ onBack, onEnded }: { onBack: () => void; onEnded: () => void }) {
 	const d = useData();
-	const version = versionNote();
 	const profile = useProfile();
 	const ready = useUpdateReady();
 	const [update, setUpdate] = useState<string | null>(null);
@@ -32,7 +31,7 @@ export function Settings({ onBack, onEnded }: { onBack: () => void; onEnded: () 
 		setUpdate("Checking for updates…");
 		try {
 			setUpdate(
-				(await checkForUpdate()) ? null : "Nothing to download. Bigger versions come as an app file you install.",
+				(await checkForUpdate()) ? null : "You're up to date. Bigger versions come as an app file you install.",
 			);
 		} catch {
 			setUpdate("Couldn't check for updates. Try again when you're online.");
@@ -64,18 +63,14 @@ export function Settings({ onBack, onEnded }: { onBack: () => void; onEnded: () 
 	return (
 		<Screen title="Settings" back={{ icon: ArrowLeft, label: "Back", onPress: onBack }}>
 			{message ? <Notice>{message}</Notice> : null}
-			{version ? (
-				<Panel
-					title="App version"
-					note={ready ? "An update is ready. Your workouts stay as they are." : (update ?? version)}
-				>
-					{ready ? (
-						<WideButton icon={RotateCw} label="Restart to update" onPress={() => attempt(restart)} />
-					) : (
-						<WideButton icon={RefreshCw} label="Check for updates" onPress={() => void check()} />
-					)}
-				</Panel>
-			) : null}
+			<Panel title="App version" note={versionNote()}>
+				{ready || update ? <T>{ready ? "An update is ready. Your workouts stay as they are." : update}</T> : null}
+				{ready ? (
+					<WideButton icon={RotateCw} label="Restart to update" onPress={() => attempt(restart)} />
+				) : (
+					<WideButton icon={RefreshCw} label="Check for updates" onPress={() => void check()} />
+				)}
+			</Panel>
 			{Platform.OS === "web" ? null : (
 				<Panel title="Backup" note="Your training lives only on this phone. Save a copy somewhere else now and then.">
 					<WideButton icon={Upload} label="Save a backup" onPress={() => attempt(() => shareBackup(d))} />
