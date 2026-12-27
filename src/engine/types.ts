@@ -109,8 +109,6 @@ const Walk = z.object({
 			/** The walk as it was when you were last really walking, to go back to if you forgot to finish. */
 			mark: z
 				.object({
-					lat: z.number(),
-					lon: z.number(),
 					at: z.number(),
 					meters: z.number(),
 					movingMs: z.number(),
@@ -118,6 +116,8 @@ const Walk = z.object({
 					route: z.number(),
 				})
 				.optional(),
+			/** How far you'd gone at times in the last half hour. */
+			log: z.array(z.tuple([z.number(), z.number()])).optional(),
 			/** Points in a row at driving speed. */
 			fast: z.number().optional(),
 		})

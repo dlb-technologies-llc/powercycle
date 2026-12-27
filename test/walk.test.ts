@@ -126,6 +126,41 @@ test("a long stop on the way doesn't end it, and neither do laps of a small park
 	expect(only(round).meters).toBeGreaterThan(9000);
 });
 
+test("a trip to the mailbox doesn't keep a forgotten walk going", () => {
+	const quiet = (from: number, sec: number) => Array.from({ length: sec / 20 }, (_, i) => home(from + i * 20));
+	const mailbox = Array.from({ length: 100 }, (_, i) => home(1000 + i * 2, i < 50 ? i * 2.8 : (100 - i) * 2.8));
+	const d = w.addPoints(begun(), [...MILE, ...quiet(20, 960), ...mailbox, ...quiet(1220, 1500)]);
+	expect(w.activeWalk(d)).toBeUndefined();
+	expect(only(d).endedAt).toBeLessThan(T + 2_430_000);
+});
+
+test("standing around before you set off is left off, and a stop to chat isn't", () => {
+	const wait = Array.from({ length: 30 }, (_, i) => at(i % 10 === 9 ? 10 : 0, i * 20, { speed: 0.6 }));
+	const later = (from: number, start: number, sec: number) =>
+		Array.from({ length: sec / 2 }, (_, i) => at(from + i * 2.8, start + i * 2));
+	const chat = Array.from({ length: 30 }, (_, i) => at(840, 1200 + i * 20, { speed: 0 }));
+	const d = w.addPoints(begun(), [...wait, ...later(0, 600, 600), ...chat, ...later(840, 1800, 600)]);
+	const x = only(w.finishWalk(d, T + 2_400_000));
+	expect(x.startedAt).toBeGreaterThan(T + 540_000);
+	expect(x.startedAt).toBeLessThan(T + 620_000);
+	// 10 minutes out, 10 of chat, 10 back.
+	expect(w.walkMs(x, 0)).toBeGreaterThan(1_780_000);
+	expect(Math.abs(x.meters - 1680)).toBeLessThan(25);
+	expect(w.routeLines(x.route)[0]?.at(-1)?.[0]).toBeCloseTo(40.78 + 1680 * NORTH, 3);
+});
+
+test("a very slow walk is kept whole, and pottering about with it on isn't a walk", () => {
+	const slow = Array.from({ length: 200 }, (_, i) => at(i * 7, i * 20, { speed: 0.35 }));
+	const x = only(w.finishWalk(w.addPoints(begun(), slow), T + 4_000_000));
+	expect(x.meters).toBeGreaterThan(1300);
+	expect(w.walkMs(x, 0)).toBe(4_000_000);
+	const forgot = w.closeStaleWalk(w.addPoints(begun(), slow), T + 8_000_000);
+	expect(only(forgot).meters).toBe(x.meters);
+	expect(w.walkMs(only(forgot), 0)).toBeLessThan(4_000_000);
+	const about = Array.from({ length: 200 }, (_, i) => at(i % 15 === 14 ? 12 : 0, i * 20, { speed: 0.6 }));
+	expect(w.addPoints(begun(), about).walks).toEqual({});
+});
+
 test("driving off ends the walk where you got in, and the drive never counts", () => {
 	const drive = Array.from({ length: 300 }, (_, i) => home(300 + i * 2, i * 30, { speed: 15 }));
 	const parked = Array.from({ length: 600 }, (_, i) => home(900 + i * 10, 9000, { speed: 0 }));

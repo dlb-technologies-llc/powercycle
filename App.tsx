@@ -14,7 +14,7 @@ import { activeCycle, activeSession } from "./src/engine/query";
 import { activeWalk } from "./src/engine/walk";
 import { refreshCardio } from "./src/health";
 import { usePlan } from "./src/plan";
-import { setUpRestAlert } from "./src/rest-alert";
+import { onWalkAlert, setUpRestAlert } from "./src/rest-alert";
 import { Exercises } from "./src/screens/Exercises";
 import { History } from "./src/screens/History";
 import { Home } from "./src/screens/Home";
@@ -111,6 +111,15 @@ function Main() {
 	}, []);
 
 	useEffect(watchForUpdates, []);
+	useEffect(
+		() =>
+			onWalkAlert((id) => {
+				if (!getData().walks[id]) return;
+				setWalkId(id);
+				go("walk");
+			}),
+		[],
+	);
 
 	const start = () => {
 		if (plan?.start()) go("workout");

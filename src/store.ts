@@ -3,7 +3,7 @@ import { closeStale, revert } from "./engine/actions";
 import { sampleData } from "./engine/sample";
 import { type Data, defaultSettings, type Profile } from "./engine/types";
 import { activeWalk, addPoints, closeStaleWalk } from "./engine/walk";
-import { syncRestAlert } from "./rest-alert";
+import { syncRestAlert, tellWalkEnded } from "./rest-alert";
 import { lastProfile, openData, rememberProfile, saveData } from "./storage/driver";
 import { onPoints, syncTracking } from "./track";
 
@@ -90,7 +90,11 @@ const syncWalk = () => {
 };
 // Points arrive here even with the screen off.
 onPoints((points) => {
-	if (data) act((d) => addPoints(d, points));
+	if (!data) return;
+	const id = activeWalk(data)?.id;
+	act((d) => addPoints(d, points));
+	const walk = id ? data.walks[id] : undefined;
+	if (walk && walk.endedAt !== null) tellWalkEnded(walk);
 });
 
 type Action = (d: Data, now: number) => Data;

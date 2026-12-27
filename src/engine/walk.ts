@@ -26,10 +26,14 @@ const WORTH_KEEPING = 20;
 const SLOW = 0.5;
 const HOUR = 3_600_000;
 const MINUTE = 60_000;
-/** Going nowhere for this long means you forgot to finish. */
-const FORGOT = 30 * MINUTE;
-/** Finish by hand this long after you stopped, and the standing around is left off. */
-const STOOD = 10 * MINUTE;
+/** Meters in a minute that make it a minute of walking. An easy stroll is about 60. */
+const WALKING = 30;
+/** Under this many meters a minute for half an hour, and you've stopped. */
+const STOPPED = 10;
+const REVIEW = 30 * MINUTE;
+const BARELY = (STOPPED * REVIEW) / MINUTE;
+/** Standing around this long before or after isn't part of the walk. Stops along the way are. */
+const STOOD = 2 * MINUTE;
 /** This many points in a row at driving speed, about 20 seconds, means you're in a car. */
 const DRIVING = 10;
 
@@ -107,30 +111,60 @@ export function startWalk(d: Data, now: number): Data {
 
 type Mark = NonNullable<NonNullable<Walk["last"]>["mark"]>;
 /** The walk so far, up to a place that counted. */
-const markAt = (w: Walk, { lat, lon, at }: { lat: number; lon: number; at: number }): Mark => ({
-	lat,
-	lon,
+const markAt = (w: Walk, { at }: { at: number }): Mark => ({
 	at,
 	meters: w.meters,
 	movingMs: w.movingMs,
 	splits: w.splits.length,
 	route: w.route.length,
 });
-/**
- * Moves the mark along while you're really walking: at a walking pace, or clearly somewhere else.
- * A few steps around the house now and then leave it where you stopped.
- */
-const remark = (w: Walk, old: Mark): Walk => {
+type Log = [at: number, meters: number][];
+/** How far you'd gone by then. */
+const metersBy = (log: Log, at: number) => log.filter(([t]) => t <= at).at(-1);
+/** Notes how far you've gone, about every 15 seconds while moving, for the last half hour. */
+const note = (log: Log, at: number, meters: number): Log => {
+	const [a, b] = log.slice(-2);
+	const kept = a && b && at - a[0] < 15_000 ? log.slice(0, -1) : log;
+	const old = kept.filter(([t]) => t <= at - REVIEW).length;
+	return [...kept.slice(Math.max(0, old - 1)), [at, meters]];
+};
+
+/** You've only now set off, so the walk starts here. */
+const beginAt = (w: Walk, [at, before]: Log[number]): Walk => {
+	if (!w.last || at - w.startedAt < STOOD) return w;
+	const meters = w.meters - before;
+	const line = routeLines(w.route).at(-1) ?? [];
+	let first = line.length - 1;
+	for (let left = meters; first > 0 && left > 1; first--)
+		left -= metersBetween(line[first] as Spot, line[first - 1] as Spot);
+	const route = line
+		.slice(Math.max(0, first))
+		.map((x, i, all) => encode(x, all[i - 1] ?? [0, 0]))
+		.join("");
+	const log: Log = [
+		[at, 0],
+		[w.last.at, meters],
+	];
+	const movingMs = Math.min(w.movingMs, w.last.at - at);
+	return { ...w, startedAt: at, meters, movingMs, splits: [], route, last: { ...w.last, log } };
+};
+/** Looks at the last minute. If you were walking, the walk now reaches here. */
+const review = (w: Walk): Walk => {
 	if (!w.last) return w;
-	const meters = w.meters - old.meters;
-	const walking =
-		meters / ((w.last.at - old.at) / 1000) >= SLOW ||
-		meters >= 300 ||
-		metersBetween([old.lat, old.lon], [w.last.lat, w.last.lon]) > 75;
-	return { ...w, last: { ...w.last, mark: walking ? markAt(w, w.last) : old } };
+	const { at, mark, log = [] } = w.last;
+	const since = metersBy(log, at - MINUTE) ?? log[0];
+	if (!since || w.meters - since[1] < WALKING) return w;
+	const x = mark ? w : beginAt(w, [Math.max(since[0], at - MINUTE), since[1]]);
+	return x.last ? { ...x, last: { ...x.last, mark: markAt(x, x.last) } } : x;
 };
 const lastWalked = (w: Walk) => (w.last ? (w.last.mark?.at ?? w.last.at) : w.updatedAt);
-/** Ends the walk where you last really walked, dropping what came after. */
+/** Whether you've barely moved for half an hour. */
+const stopped = (w: Walk, now: number) => {
+	if (!w.last) return now - w.updatedAt > REVIEW;
+	const then = metersBy(w.last.log ?? [[w.last.at, w.meters]], now - REVIEW);
+	return !!then && w.meters - then[1] < BARELY;
+};
+/** Ends the walk with your last minute of walking, dropping what came after. */
 const endAtMark = (w: Walk, now: number): Walk => {
 	const m = w.last?.mark;
 	const kept = m && {
@@ -139,15 +173,18 @@ const endAtMark = (w: Walk, now: number): Walk => {
 		splits: w.splits.slice(0, m.splits),
 		route: w.route.slice(0, m.route),
 	};
-	return { ...w, ...kept, pausedAt: null, endedAt: lastWalked(w), updatedAt: now };
+	return { ...w, ...kept, pausedAt: null, endedAt: lastWalked(w), last: null, updatedAt: now };
 };
+/** Ends a walk you forgot. If you only ever pottered about, there's nothing to keep. */
+const forget = (w: Walk, now: number): Walk =>
+	w.last && !w.last.mark && w.meters < BARELY ? { ...endAtMark(w, now), meters: 0 } : endAtMark(w, now);
 
 function addPoint(w: Walk, p: Point): Walk {
 	if ((p.accuracy ?? 0) > WORST_ACCURACY || p.at < w.startedAt) return w;
 	if (w.last && p.at > w.last.at) {
 		// Driving off with the walk still on: it ended where you got in.
 		const fast = (p.speed ?? 0) > TOP_SPEED ? (w.last.fast ?? 0) + 1 : 0;
-		if (fast >= DRIVING) return endAtMark(w, p.at);
+		if (fast >= DRIVING) return forget(w, p.at);
 		if (fast) return { ...w, last: { ...w.last, fast } };
 	}
 	const last = w.last;
@@ -155,7 +192,9 @@ function addPoint(w: Walk, p: Point): Walk {
 	const spot = { lat: p.lat, lon: p.lon, at: p.at };
 	if (!last) {
 		const route = `${w.route}${w.route && " "}${encode(here, [0, 0])}`;
-		return { ...w, route, last: { ...spot, mark: markAt({ ...w, route }, spot) }, updatedAt: p.at };
+		// After a pause you'd already been walking. At the start, that's still to be seen.
+		const mark = w.pausedMs > 0 ? markAt({ ...w, route }, spot) : undefined;
+		return { ...w, route, last: { ...spot, mark, log: [[p.at, w.meters]] }, updatedAt: p.at };
 	}
 	const ms = p.at - last.at;
 	if (ms <= 0) return w;
@@ -178,17 +217,17 @@ function addPoint(w: Walk, p: Point): Walk {
 		meters: total,
 		movingMs: w.movingMs + moved,
 		splits,
-		last: spot,
+		last: { ...spot, mark: last.mark, log: note(last.log ?? [[last.at, w.meters]], p.at, total) },
 		route: w.route + encode(here, from),
 		updatedAt: p.at,
 	};
-	return remark(next, last.mark ?? markAt(w, last));
+	return review(next);
 }
 /** Takes in a point, and ends the walk if you stopped long ago. This runs with the screen off too. */
 const follow = (w: Walk, p: Point): Walk => {
 	if (w.endedAt !== null) return w;
 	const next = addPoint(w, p);
-	return next.endedAt === null && p.at - lastWalked(next) > FORGOT ? endAtMark(next, p.at) : next;
+	return next.endedAt === null && stopped(next, p.at) ? forget(next, p.at) : next;
 };
 export function addPoints(d: Data, points: Point[]): Data {
 	const w = activeWalk(d);
@@ -213,7 +252,13 @@ export function finishWalk(d: Data, now: number): Data {
 	const w = activeWalk(d);
 	if (!w) return d;
 	const end = w.pausedAt ?? now;
-	const done = end - lastWalked(w) > STOOD ? endAtMark(w, now) : { ...w, pausedAt: null, endedAt: end, updatedAt: now };
+	const quiet = end - lastWalked(w);
+	// A slow finish is still walking, so only cut it if you'd really stopped.
+	const strolled = w.meters - (w.last?.mark?.meters ?? 0) >= (STOPPED * quiet) / MINUTE;
+	const done =
+		w.last?.mark && quiet > STOOD && !strolled
+			? endAtMark(w, now)
+			: { ...w, pausedAt: null, endedAt: end, last: null, updatedAt: now };
 	return done.meters < WORTH_KEEPING ? deleteWalk(d, w.id) : put(d, done);
 }
 /** Finished by accident: carry on. The gap counts as a pause. */
@@ -230,8 +275,10 @@ export function deleteWalk(d: Data, id: string): Data {
 export function closeStaleWalk(d: Data, now: number): Data {
 	const w = activeWalk(d);
 	if (!w) return d;
-	const forgot = w.pausedAt === null ? now - lastWalked(w) > FORGOT : now - w.pausedAt > 6 * HOUR;
-	return forgot ? finishWalk(d, now) : d;
+	if (w.pausedAt !== null) return now - w.pausedAt > 6 * HOUR ? finishWalk(d, now) : d;
+	if (!stopped(w, now)) return d;
+	const done = forget(w, now);
+	return done.meters < WORTH_KEEPING ? deleteWalk(d, w.id) : put(d, done);
 }
 
 /** Time on the clock, leaving out pauses. */
