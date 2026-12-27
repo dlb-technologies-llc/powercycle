@@ -20,9 +20,18 @@ const WORST_ACCURACY = 30;
 const STEP = 6;
 /** Faster than this isn't on foot: a GPS jump, or a car. */
 const TOP_SPEED = 7;
+/** Meters. */
+const WORTH_KEEPING = 20;
 /** Slower than this counts as standing still. */
 const SLOW = 0.5;
 const HOUR = 3_600_000;
+const MINUTE = 60_000;
+/** Going nowhere for this long means you forgot to finish. */
+const FORGOT = 30 * MINUTE;
+/** Finish by hand this long after you stopped, and the standing around is left off. */
+const STOOD = 10 * MINUTE;
+/** This many points in a row at driving speed, about 20 seconds, means you're in a car. */
+const DRIVING = 10;
 
 export const activeWalk = (d: Data) => Object.values(d.walks).find((w) => w.endedAt === null);
 export const metersIn = (unit: Walk["unit"]) => (unit === "mi" ? 1609.344 : 1000);
@@ -96,17 +105,58 @@ export function startWalk(d: Data, now: number): Data {
 	});
 }
 
+type Mark = NonNullable<NonNullable<Walk["last"]>["mark"]>;
+/** The walk so far, up to a place that counted. */
+const markAt = (w: Walk, { lat, lon, at }: { lat: number; lon: number; at: number }): Mark => ({
+	lat,
+	lon,
+	at,
+	meters: w.meters,
+	movingMs: w.movingMs,
+	splits: w.splits.length,
+	route: w.route.length,
+});
+/**
+ * Moves the mark along while you're really walking: at a walking pace, or clearly somewhere else.
+ * A few steps around the house now and then leave it where you stopped.
+ */
+const remark = (w: Walk, old: Mark): Walk => {
+	if (!w.last) return w;
+	const meters = w.meters - old.meters;
+	const walking =
+		meters / ((w.last.at - old.at) / 1000) >= SLOW ||
+		meters >= 300 ||
+		metersBetween([old.lat, old.lon], [w.last.lat, w.last.lon]) > 75;
+	return { ...w, last: { ...w.last, mark: walking ? markAt(w, w.last) : old } };
+};
+const lastWalked = (w: Walk) => (w.last ? (w.last.mark?.at ?? w.last.at) : w.updatedAt);
+/** Ends the walk where you last really walked, dropping what came after. */
+const endAtMark = (w: Walk, now: number): Walk => {
+	const m = w.last?.mark;
+	const kept = m && {
+		meters: m.meters,
+		movingMs: m.movingMs,
+		splits: w.splits.slice(0, m.splits),
+		route: w.route.slice(0, m.route),
+	};
+	return { ...w, ...kept, pausedAt: null, endedAt: lastWalked(w), updatedAt: now };
+};
+
 function addPoint(w: Walk, p: Point): Walk {
 	if ((p.accuracy ?? 0) > WORST_ACCURACY || p.at < w.startedAt) return w;
+	if (w.last && p.at > w.last.at) {
+		// Driving off with the walk still on: it ended where you got in.
+		const fast = (p.speed ?? 0) > TOP_SPEED ? (w.last.fast ?? 0) + 1 : 0;
+		if (fast >= DRIVING) return endAtMark(w, p.at);
+		if (fast) return { ...w, last: { ...w.last, fast } };
+	}
 	const last = w.last;
 	const here: Spot = [p.lat, p.lon];
-	if (!last)
-		return {
-			...w,
-			last: { lat: p.lat, lon: p.lon, at: p.at },
-			route: `${w.route}${w.route && " "}${encode(here, [0, 0])}`,
-			updatedAt: p.at,
-		};
+	const spot = { lat: p.lat, lon: p.lon, at: p.at };
+	if (!last) {
+		const route = `${w.route}${w.route && " "}${encode(here, [0, 0])}`;
+		return { ...w, route, last: { ...spot, mark: markAt({ ...w, route }, spot) }, updatedAt: p.at };
+	}
 	const ms = p.at - last.at;
 	if (ms <= 0) return w;
 	const from: Spot = [last.lat, last.lon];
@@ -123,21 +173,29 @@ function addPoint(w: Walk, p: Point): Walk {
 		const share = ((splits.length + 1) * unit - w.meters) / meters;
 		splits.push(Math.round(w.movingMs + moved * share));
 	}
-	return {
+	const next = {
 		...w,
 		meters: total,
 		movingMs: w.movingMs + moved,
 		splits,
-		last: { lat: p.lat, lon: p.lon, at: p.at },
+		last: spot,
 		route: w.route + encode(here, from),
 		updatedAt: p.at,
 	};
+	return remark(next, last.mark ?? markAt(w, last));
 }
+/** Takes in a point, and ends the walk if you stopped long ago. This runs with the screen off too. */
+const follow = (w: Walk, p: Point): Walk => {
+	if (w.endedAt !== null) return w;
+	const next = addPoint(w, p);
+	return next.endedAt === null && p.at - lastWalked(next) > FORGOT ? endAtMark(next, p.at) : next;
+};
 export function addPoints(d: Data, points: Point[]): Data {
 	const w = activeWalk(d);
 	if (!w || w.pausedAt !== null) return d;
-	const next = [...points].sort((a, b) => a.at - b.at).reduce(addPoint, w);
-	return next === w ? d : put(d, next);
+	const next = [...points].sort((a, b) => a.at - b.at).reduce(follow, w);
+	if (next === w) return d;
+	return next.endedAt !== null && next.meters < WORTH_KEEPING ? deleteWalk(d, w.id) : put(d, next);
 }
 
 export function pauseWalk(d: Data, now: number): Data {
@@ -150,12 +208,13 @@ export function resumeWalk(d: Data, now: number): Data {
 	// Wherever you went while paused isn't part of the walk, so the next point starts a new line.
 	return put(d, { ...w, pausedAt: null, pausedMs: w.pausedMs + (now - w.pausedAt), last: null, updatedAt: now });
 }
-/** Ends a walk. One that never went anywhere isn't kept. */
+/** Ends a walk. One that never went anywhere isn't kept, and neither is time spent standing around at the end. */
 export function finishWalk(d: Data, now: number): Data {
 	const w = activeWalk(d);
 	if (!w) return d;
-	if (w.meters < 20) return deleteWalk(d, w.id);
-	return put(d, { ...w, pausedAt: null, endedAt: w.pausedAt ?? now, updatedAt: now });
+	const end = w.pausedAt ?? now;
+	const done = end - lastWalked(w) > STOOD ? endAtMark(w, now) : { ...w, pausedAt: null, endedAt: end, updatedAt: now };
+	return done.meters < WORTH_KEEPING ? deleteWalk(d, w.id) : put(d, done);
 }
 /** Finished by accident: carry on. The gap counts as a pause. */
 export function reopenWalk(d: Data, id: string, now: number): Data {
@@ -167,12 +226,12 @@ export function deleteWalk(d: Data, id: string): Data {
 	const { [id]: _, ...walks } = d.walks;
 	return { ...d, walks };
 }
-/** Ends a walk you forgot about, dated when you last moved. */
+/** The same check when the app opens, in case no points came in. */
 export function closeStaleWalk(d: Data, now: number): Data {
 	const w = activeWalk(d);
 	if (!w) return d;
-	const last = w.pausedAt ?? w.last?.at ?? w.startedAt;
-	return now - last > (w.pausedAt === null ? 2 : 6) * HOUR ? finishWalk(d, last) : d;
+	const forgot = w.pausedAt === null ? now - lastWalked(w) > FORGOT : now - w.pausedAt > 6 * HOUR;
+	return forgot ? finishWalk(d, now) : d;
 }
 
 /** Time on the clock, leaving out pauses. */

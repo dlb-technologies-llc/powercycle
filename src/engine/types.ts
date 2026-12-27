@@ -101,7 +101,27 @@ const Walk = z.object({
 	/** Where you went, as compact text. See `routeLines`. */
 	route: z.string(),
 	/** The last place that counted. */
-	last: z.object({ lat: z.number(), lon: z.number(), at: z.number() }).nullable(),
+	last: z
+		.object({
+			lat: z.number(),
+			lon: z.number(),
+			at: z.number(),
+			/** The walk as it was when you were last really walking, to go back to if you forgot to finish. */
+			mark: z
+				.object({
+					lat: z.number(),
+					lon: z.number(),
+					at: z.number(),
+					meters: z.number(),
+					movingMs: z.number(),
+					splits: z.number(),
+					route: z.number(),
+				})
+				.optional(),
+			/** Points in a row at driving speed. */
+			fast: z.number().optional(),
+		})
+		.nullable(),
 	updatedAt: z.number(),
 });
 const Cardio = z.object({

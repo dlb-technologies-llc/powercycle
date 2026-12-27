@@ -78,10 +78,65 @@ test("the route comes back where it was", () => {
 test("a walk that went nowhere isn't kept, and a forgotten one ends where you stopped", () => {
 	expect(w.finishWalk(begun(), T + 60_000).walks).toEqual({});
 	const d = w.addPoints(begun(), walk(600));
-	expect(w.closeStaleWalk(d, T + 3_600_000)).toBe(d);
+	expect(w.closeStaleWalk(d, T + 1_500_000)).toBe(d);
 	const end = only(w.closeStaleWalk(d, T + 5 * 3_600_000)).endedAt ?? 0;
 	expect(end).toBeGreaterThan(T + 590_000);
 	expect(end).toBeLessThanOrEqual(T + 600_000);
+});
+
+// 20 minutes out, then home. Steps around the house are real, but they aren't the walk.
+const MILE = walk(1200);
+const home = (sec: number, meters = 0, more = {}) => at(1680 + meters, 1200 + sec, more);
+const whole = () => only(w.addPoints(begun(), MILE));
+const potter = (sec: number) =>
+	Array.from({ length: sec / 20 }, (_, i) => home((i + 1) * 20, i % 15 === 14 ? 12 : 0, { speed: 0.6 }));
+
+test("forget to finish and it ends itself where you stopped", () => {
+	const d = w.addPoints(begun(), [...MILE, ...potter(3 * 3600)]);
+	expect(w.activeWalk(d)).toBeUndefined();
+	const x = only(d);
+	expect(Math.abs(x.meters - whole().meters)).toBeLessThan(15);
+	expect(w.walkMs(x, 0)).toBeGreaterThan(1_190_000);
+	expect(w.walkMs(x, 0)).toBeLessThan(1_230_000);
+	expect(w.splitTimes(x)).toEqual(w.splitTimes(whole()));
+	expect(w.routeLines(x.route)[0]?.at(-1)?.[0]).toBeCloseTo(40.78 + x.meters * NORTH, 4);
+	// One point at a time, the way the phone sends them, gives the same walk.
+	const live = [...MILE, ...potter(3600)].reduce((y, p) => w.addPoints(y, [p]), begun());
+	expect(only(live)).toMatchObject({ meters: x.meters, endedAt: x.endedAt });
+});
+
+test("finishing late by hand leaves off the standing around, and a quick finish doesn't", () => {
+	const d = w.addPoints(begun(), [...MILE, ...potter(1200)]);
+	expect(w.walkMs(only(w.finishWalk(d, T + 2_400_000)), 0)).toBeLessThan(1_230_000);
+	const soon = w.addPoints(begun(), MILE);
+	expect(w.walkMs(only(w.finishWalk(soon, T + 1_260_000)), 0)).toBe(1_260_000);
+});
+
+test("a long stop on the way doesn't end it, and neither do laps of a small park", () => {
+	const stop = potter(25 * 60);
+	const on = Array.from({ length: 300 }, (_, i) => home(1500 + i * 2, i * 2.8));
+	const d = w.addPoints(begun(), [...MILE, ...stop, ...on]);
+	expect(w.activeWalk(d)).toBeDefined();
+	expect(only(d).meters).toBeGreaterThan(2480);
+	const laps = Array.from({ length: 3600 }, (_, i) =>
+		at(30 * Math.sin((i * 2.8) / 30), i * 2, { lon: -73.96 + (30 * Math.cos((i * 2.8) / 30) * NORTH) / 0.757 }),
+	);
+	const round = w.addPoints(begun(), laps);
+	expect(w.activeWalk(round)).toBeDefined();
+	expect(only(round).meters).toBeGreaterThan(9000);
+});
+
+test("driving off ends the walk where you got in, and the drive never counts", () => {
+	const drive = Array.from({ length: 300 }, (_, i) => home(300 + i * 2, i * 30, { speed: 15 }));
+	const parked = Array.from({ length: 600 }, (_, i) => home(900 + i * 10, 9000, { speed: 0 }));
+	const d = w.addPoints(begun(), [...MILE, ...drive, ...parked]);
+	expect(w.activeWalk(d)).toBeUndefined();
+	expect(Math.abs(only(d).meters - whole().meters)).toBeLessThan(15);
+	expect(w.walkMs(only(d), 0)).toBeLessThan(1_230_000);
+	// One odd reading isn't a car.
+	const odd = w.addPoints(begun(), [...MILE, home(2, 3, { speed: 12 }), home(4, 6), home(8, 14)]);
+	expect(only(odd).last?.fast).toBeUndefined();
+	expect(w.activeWalk(odd)).toBeDefined();
 });
 
 test("carrying on after finishing by accident leaves the gap out", () => {
