@@ -42,7 +42,7 @@ export function usePlan(cycle: Cycle | null) {
 		? null
 		: isNext
 			? {
-					label: "Skip this workout",
+					label: "Skip workout",
 					icon: SkipForward,
 					onPress: () => act((x, now) => skipWorkout(x, position.round, position.day, now)),
 				}
