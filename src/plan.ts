@@ -1,17 +1,19 @@
 import { SkipForward } from "lucide-react-native";
 import { useState } from "react";
-import * as a from "./engine/actions";
-import { activeSession, isLight, isTest, nextWorkout, preferredExercise, prefill, usualExtras } from "./engine/query";
+import { type CyclePosition, isFindingMaxes, isLightRound, nextWorkout } from "./engine/cycle";
+import { activeSession } from "./engine/session";
+import { skipWorkout, startSession } from "./engine/start-finish";
+import { preferredExercise, suggestSet, usualExtras } from "./engine/suggestions";
 import type { Cycle, Slot } from "./engine/types";
 import { askToNotify } from "./rest-alert";
 import { act, clearUndo, useData } from "./store";
 import type { Action } from "./ui/core";
 import { load } from "./ui/log";
 
-export type Spot = { round: number; day: number };
+/** What you've changed for one cycle. Null means you haven't, so it follows the usual. */
 interface Picks {
 	cycleId: string;
-	spot: Spot | null;
+	position: CyclePosition | null;
 	second: string | null;
 	extras: string[] | null;
 }
@@ -19,58 +21,63 @@ interface Picks {
 /** The workout you're about to do. Until you change something, it follows the cycle and what you did last time. */
 export function usePlan(cycle: Cycle | null) {
 	const d = useData();
-	const [kept, setPicks] = useState<Picks | null>(null);
+	const [savedPicks, setPicks] = useState<Picks | null>(null);
 	if (!cycle) return null;
-	const none: Picks = { cycleId: cycle.id, spot: null, second: null, extras: null };
-	const picks = kept?.cycleId === cycle.id ? kept : none;
+	const noPicks: Picks = { cycleId: cycle.id, position: null, second: null, extras: null };
+	const picks = savedPicks?.cycleId === cycle.id ? savedPicks : noPicks;
 	const next = nextWorkout(d, cycle);
-	const live = activeSession(d);
-	const at = live ?? picks.spot ?? next;
-	const day = at && cycle.program.days[at.day];
-	const round = at && cycle.program.rounds[at.round];
-	if (!at || !day || !round) return null;
+	const session = activeSession(d);
+	const position = session ?? picks.position ?? next;
+	const day = position && cycle.program.days[position.day];
+	const round = position && cycle.program.rounds[position.round];
+	if (!position || !day || !round) return null;
 
-	const light = isLight(cycle, at.round);
-	const testing = isTest(cycle, at.round);
+	const isLight = isLightRound(cycle, position.round);
+	const isFindingMax = isFindingMaxes(cycle, position.round);
 	const second = picks.second ?? preferredExercise(d, day.secondary);
-	const extras = picks.extras ?? usualExtras(d, cycle, at.day);
-	const choose = (spot: Spot | null) => setPicks({ ...none, spot });
-	const isNext = next?.round === at.round && next.day === at.day;
-	const other: Action | null = live
+	const extras = picks.extras ?? usualExtras(d, cycle, position.day);
+	const chooseWorkout = (chosen: CyclePosition | null) => setPicks({ ...noPicks, position: chosen });
+	const isNext = next?.round === position.round && next.day === position.day;
+	const other: Action | null = session
 		? null
 		: isNext
 			? {
 					label: "Skip this workout",
 					icon: SkipForward,
-					onPress: () => act((x, now) => a.passWorkout(x, at.round, at.day, now)),
+					onPress: () => act((x, now) => skipWorkout(x, position.round, position.day, now)),
 				}
-			: { label: "Go to next workout", onPress: () => choose(null) };
+			: { label: "Go to next workout", onPress: () => chooseWorkout(null) };
 	return {
-		at,
+		position,
 		day,
 		round,
-		light,
-		testing,
-		live: !!live,
+		isLight,
+		isFindingMax,
+		/** You've started it and not finished yet. */
+		isUnderWay: !!session,
 		second,
 		extras,
+		/** The other thing you can do from here, besides starting. */
 		other,
-		choose,
+		chooseWorkout,
 		setSecond: (name: string) => setPicks({ ...picks, second: name }),
 		setExtras: (keys: string[]) => setPicks({ ...picks, extras: keys }),
 		/** The weight and reps an exercise would start with today. */
-		today: (slot: Slot, name: string) => {
-			const p = prefill(d, cycle, day.lift, slot, name, light);
+		startingLoad: (slot: Slot, exercise: string) => {
+			const { weight, reps, last } = suggestSet(d, cycle, day.lift, slot, exercise, isLight);
 			// Until the main lift is tested there's nothing honest to show for a new exercise.
-			return testing && !p.last ? "" : load(p.weight, p.reps);
+			return isFindingMax && !last ? "" : load(weight, reps);
 		},
+		/** Starts it, unless it's already under way. Returns whether there's a workout to show. */
 		start: () => {
-			if (live) return true;
+			if (session) return true;
 			clearUndo();
 			askToNotify().catch(() => {});
-			const ok = act((x, now) => a.startSession(x, at.round, at.day, now, { secondary: second, extras }));
-			if (ok) setPicks(null);
-			return ok;
+			const started = act((x, now) =>
+				startSession(x, position.round, position.day, now, { secondary: second, extras }),
+			);
+			if (started) setPicks(null);
+			return started;
 		},
 	};
 }
