@@ -108,3 +108,19 @@ test("picking another lift while resting keeps the clock and shows only that lif
 	await expect(page.getByText("You did set 1")).toBeVisible();
 	await expect(page.getByText("Up next: set 2")).toBeVisible();
 });
+
+test("the time left shows before you start and shrinks as you go", async ({ page }) => {
+	await expect(page.getByText("About 25 min. Squat alone: 15.")).toBeVisible();
+	await tap(page, "Change exercises");
+	await page.getByRole("checkbox", { name: "Leg extension" }).click();
+	await tap(page, "Back");
+	await expect(page.getByText("About 35 min. Main and second lift: 25.")).toBeVisible();
+	await begin(page);
+	await expect(page.getByText("Round 1, about 35 min left")).toBeVisible();
+	await tap(page, "Skip the rest and go to Pause squat");
+	await tap(page, "Skip the rest and go to Leg extension");
+	await expect(page.getByText("Round 1, about 5 min left")).toBeVisible();
+	await tap(page, "Skip set");
+	await tap(page, "Skip set");
+	await expect(page.getByText("Round 1", { exact: true })).toBeVisible();
+});

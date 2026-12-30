@@ -7,6 +7,7 @@ import { isRampSet, TOP_SET_RPE } from "../engine/maxes";
 import { endRest } from "../engine/rest";
 import { type Exercise, focusExercise, sessionExercises } from "../engine/session";
 import { completeSet, finishRamp, skipExercise, skipRemaining, skipSet } from "../engine/sets";
+import { minutesLeft } from "../engine/time-estimate";
 import type { Rest, Session, SetLog } from "../engine/types";
 import { act, actUndoable, undo, useCanUndo, useData } from "../store";
 import { EditSet } from "../ui/EditSet";
@@ -151,6 +152,7 @@ export function WorkoutLift({ session, set, onLeave }: { session: Session; set: 
 				onPress: () => tapAndFollow(() => actUndoable((x, now) => skipRemaining(x, session.id, now))),
 			};
 
+	const minutes = minutesLeft(d, session.id);
 	const actions = (): { main: Action; others: Action[] } => {
 		// Looking back changes nothing, so the only thing to do is return.
 		if (lookingBackAt)
@@ -173,7 +175,7 @@ export function WorkoutLift({ session, set, onLeave }: { session: Session; set: 
 		<>
 			<Screen
 				title={day?.name ?? "Workout"}
-				note={isFindingMax ? "Finding your max" : `Round ${session.round + 1}`}
+				note={`${isFindingMax ? "Finding your max" : `Round ${session.round + 1}`}${minutes ? `, about ${minutes} min left` : ""}`}
 				back={{ icon: ArrowLeft, label: "Home", onPress: onLeave }}
 				top={<LiftTabs exercises={exercises} current={shown} onPick={pick} />}
 				{...actions()}
