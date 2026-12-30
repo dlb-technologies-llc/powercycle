@@ -1,75 +1,53 @@
 {
-	"$schema": "https://biomejs.dev/schemas/2.4.8/schema.json",
-	"vcs": {
-		"enabled": true,
-		"clientKind": "git",
-		"useIgnoreFile": true
-	},
+	"$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
 	"files": {
-		"ignoreUnknown": false,
-		"includes": ["**", "!**/routeTree.gen.ts", "!**/dist", "!**/.astro"]
+		"includes": [
+			"**",
+			"!node_modules",
+			"!dist",
+			"!.build",
+			"!docs",
+			"!.expo",
+			"!test-results",
+			"!src/uniwind-types.d.ts"
+		]
 	},
 	"formatter": {
-		"enabled": true,
-		"indentStyle": "tab"
-	},
-	"linter": {
-		"enabled": true,
-		"rules": {
-			"recommended": true
-		}
+		"indentStyle": "tab",
+		"lineWidth": 120
 	},
 	"css": {
 		"parser": {
-			"cssModules": false,
 			"tailwindDirectives": true
-		}
-	},
-	"javascript": {
-		"formatter": {
-			"quoteStyle": "double"
-		}
-	},
-	"assist": {
-		"enabled": true,
-		"actions": {
-			"source": {
-				"organizeImports": "on"
-			}
 		}
 	},
 	"overrides": [
 		{
-			"includes": ["**/*.astro"],
+			"includes": ["src/engine/**", "src/programs/**", "src/storage/sql.ts"],
 			"linter": {
 				"rules": {
 					"style": {
-						"useConst": "off",
-						"useImportType": "off"
-					},
-					"correctness": {
-						"noUnusedVariables": "off",
-						"noUnusedImports": "off"
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": ["react", "react-*", "expo*", "**/ui/**", "**/screens/**", "**/store", "**/device/**"],
+										"message": "The engine stays free of React, Expo and storage."
+									}
+								]
+							}
+						}
 					}
 				}
 			}
-		},
-		{
-			"includes": ["**/components/ui/**"],
-			"linter": {
-				"enabled": false
-			},
-			"formatter": {
-				"enabled": false
-			}
-		},
-		{
-			"includes": ["**/*.test.ts"],
-			"linter": {
-				"rules": {
-					"style": { "noNonNullAssertion": "off" }
-				}
+		}
+	],
+	"linter": {
+		"rules": {
+			"suspicious": {
+				"noArrayIndexKey": "off"
 			}
 		}
-	]
+	}
 }

@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PowerCycle app RFC</title>
+<meta name="claude:search" content="A design proposal for a powerlifting workout app, with a working phone prototype of the set, rest and skip screens. A reader tries the workout flow, then reads the product vision, training rules, architecture, release plan and open decisions. Yellow and white page with coloured weight plates. Also known as an RFC, design doc or technical spec.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..900&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#171610);--ink:light-dark(#000,#fff);--soft:light-dark(#55524a,#bdb9ac);--line:light-dark(#d9d6cc,#45423a);--y:#ffcf00;--blue:#1457c8;--red:#d3261d;--green:#1b8443}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,Arial,sans-serif;overflow-x:clip}
+.band{padding:clamp(36px,5vw,72px) max(5vw,16px)}.in{max-width:1160px;margin:auto}
+.yel{background:var(--y);color:#000;--ink:#000;--soft:#3d3300;--line:#b89500}
+h1,h2{font-stretch:115%;font-weight:850;letter-spacing:-.02em;line-height:1.05;margin:0 0 18px;text-wrap:balance}
+h1{font-size:clamp(34px,4.6vw,52px)}h2{font-size:clamp(28px,3.4vw,38px);max-width:22em}
+h3{font-size:18px;line-height:1.3;margin:0 0 4px}p{margin:0 0 14px;max-width:66ch}
+.two{display:grid;gap:26px 48px}@media(min-width:600px){.two{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,370px);gap:clamp(28px,6vw,90px);align-items:center}
+@media(max-width:680px){.hero{grid-template-columns:minmax(0,1fr)}}
+.hero p{font-size:18px}.note{color:var(--soft);font-size:14px}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;padding:12px 18px 12px 0;border-top:1px solid var(--line)}thead th{border:0;font-size:14px;color:var(--soft)}
+@media(max-width:600px){thead{display:none}tr{display:block;border-top:1px solid var(--line);padding:10px 0}th,td{display:block;border:0;padding:2px 0}}
+code{font-size:.92em;overflow-wrap:anywhere}
+/* phone */
+.phone{background:#000;border-radius:44px;padding:10px;width:100%;max-width:370px;margin:auto}
+.scr{position:relative;height:690px;background:#fff;color:#000;border-radius:35px;overflow:hidden;display:flex;flex-direction:column;padding:22px 20px 18px}
+.scr button{font:700 16px Archivo,Arial,sans-serif;color:#000;background:#efeee9;border:0;border-radius:14px;min-height:48px;padding:0 14px;cursor:pointer}
+.scr button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.scr .go{position:relative;flex:none;background:#000;color:#fff;min-height:84px;border-radius:22px;font-size:25px;font-weight:800;width:100%}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;position:relative}.top b{font-size:21px;line-height:1.15}
+.pips{display:flex;gap:5px;margin:12px 0 0;position:relative}.pips i{flex:1;height:8px;border-radius:4px;background:#dedbd1}.pips .done{background:#000}.pips .now{background:var(--blue)}.pips .skipped{background:none;border:1.5px dashed #8b877b}
+.big{font-weight:900;font-stretch:112%;font-size:92px;line-height:1;letter-spacing:-.05em;font-variant-numeric:tabular-nums;position:relative}
+.big small{font-size:22px;letter-spacing:0;font-weight:700;margin-left:6px}
+.mid{flex:1;display:flex;flex-direction:column;justify-content:center;position:relative}
+.reps{font-size:23px;font-weight:700;line-height:1.25}
+.bar{display:flex;align-items:center;height:132px;margin:14px -20px 6px;position:relative}
+.bar:before{content:"";position:absolute;left:0;right:22px;height:13px;background:#8f8d87;border-radius:0 4px 4px 0}
+.bar .col{width:13px;height:42px;background:#5f5d58;margin-left:56px;border-radius:3px;position:relative}
+.bar .pl{position:relative;margin-left:3px;border-radius:5px;display:grid;place-items:center;font-size:13px;font-weight:800}
+.step{display:grid;grid-template-columns:52px 1fr 52px;align-items:center;text-align:center;font-weight:700;margin-bottom:8px;position:relative}.step button{font-size:24px}
+.row{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;margin-top:8px;position:relative}
+.fill{position:absolute;inset:auto 0 0;background:var(--y);transition:height .25s linear}
+.scr.rest button:not(.go){background:#ffffffd9}
+.list{overflow:auto;flex:1;margin:12px 0}.list div{display:flex;justify-content:space-between;gap:10px;padding:12px 0;border-top:1px solid #dedbd1;font-weight:600}.list span{color:#55524a;white-space:nowrap}
+.sheet{position:absolute;inset:auto 0 0;background:#fff;border-radius:26px 26px 0 0;padding:20px;display:grid;gap:8px;box-shadow:0 0 0 900px #0009}.sheet .row{margin:0}
+.scr.rest .sheet button{background:#efeee9}
+/* figures */
+.rounds{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:28px;margin:26px 0}
+.sets{display:flex;align-items:end;gap:5px;height:150px;margin-bottom:10px}.sets i{flex:1;background:var(--ink);color:var(--bg);font:700 13px Archivo,Arial;text-align:center;padding-top:5px;border-radius:4px 4px 0 0}.sets .a{background:var(--blue);color:#fff}
+.bud{display:grid;grid-template-columns:62px minmax(0,1fr);gap:10px 12px;align-items:center;margin:22px 0}.bud b{font-size:18px}
+.seg{display:flex;gap:2px}.seg i{height:46px;font:700 14px/46px Archivo,Arial;padding-left:8px;overflow:hidden;white-space:nowrap;color:#fff;border-radius:4px}
+.arch{display:grid;gap:8px;margin:26px 0}.arch>div{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr);gap:4px 24px;padding:18px 20px;border-radius:8px}
+@media(max-width:600px){.arch>div{grid-template-columns:minmax(0,1fr)}}
+.arch b{font-size:19px;line-height:1.25}.a1{background:var(--y);color:#000}.a2{background:var(--blue);color:#fff}.a3{background:#000;color:#fff;outline:1px solid var(--line)}.a4{border:2px dashed var(--soft)}
+ol{padding-left:1.3em;margin:0}li{padding:0 0 16px 6px;max-width:70ch}li::marker{font-weight:800}
+@media(prefers-reduced-motion:reduce){.fill{transition:none}}
+</style></head><body>
+<section class="band yel"><div class="in hero"><div>
+<h1>PowerCycle, rebuilt around the next set</h1>
+<p>Open the app and it already knows the weight, the reps and the plates. Lift, tap Done, rest. If you're short on time or a machine is taken, skip it and the cycle carries on.</p>
+<p>Proposal: one offline app built with Expo, with no account and no server needed. Android comes first, from code that can also ship to iPhone and web.</p>
+<p><strong>What I need from you:</strong> use the phone here for a minute, then answer the four questions at the end. No app code gets written until you agree.</p>
+<p class="note">The prototype works. Sample workout from a 315 lb squat max. Reload to reset it.</p>
+</div><div class="phone"><div class="scr" id="scr" aria-label="Workout prototype"></div></div></div></section>
+
+<section class="band"><div class="in"><h2>What I think you want</h2><div class="two">
+<div><h3>A training partner, not a tracker</h3><p>It tells you what to lift next. Recording it is a side effect of tapping Done.</p></div>
+<div><h3>Usable while tired</h3><p>One hand, a sweaty thumb, a phone on the floor. The normal set takes one tap and no typing.</p></div>
+<div><h3>Honest about real life</h3><p>You won't do every exercise. Skipped work is recorded as skipped, never faked, and never comes back as debt.</p></div>
+<div><h3>Built for cycles</h3><p>The big lifts progress across weeks. Everything else supports them and can be cut.</p></div></div>
+<h3>What it won't be</h3><p>No social feed, streaks, coaching chat, calorie tracking or stats dashboard. A feature gets in only if it makes logging faster or training better.</p></div></section>
+
+<section class="band" style="padding-top:0"><div class="in"><h2>The old app asked for 36 sets a day, so skipping was inevitable</h2>
+<p>Every PRIME day in the old code has six exercises of six sets. With normal rest that's about 90 minutes. So you tell the app how long you have, and it cuts from the bottom up. The main lift is never trimmed.</p>
+<div class="bud" id="bud"></div>
+<p>Numbers are sets: red is the main lift, blue the variation, green the accessories.</p><p class="note">My assumptions: 40 seconds a set, with rests of 3 minutes for the main lift, 2 for the variation and 90 seconds for accessories. Warm-ups before the first set and walking between machines aren't counted.</p>
+<table><thead><tr><th>When this happens</th><th>The app does this</th></tr></thead><tbody>
+<tr><th>You hit the plan</th><td>One tap on Done. It saves the set and starts the rest timer.</td></tr>
+<tr><th>You got different reps or weight</th><td>Adjust before Done, or fix the reps during rest. For accessories, the new weight carries to your remaining sets and next session.</td></tr>
+<tr><th>You skip a set or an exercise</th><td>Two taps, with undo. It never asks why.</td></tr>
+<tr><th>You leave halfway</th><td>Reopening returns to the same set. Finish early whenever you like.</td></tr>
+<tr><th>You miss a week</th><td>Nothing is overdue. The next workout is still the next workout.</td></tr>
+<tr><th>You never did the main lift</th><td>That day stays next by default. One tap moves on instead.</td></tr></tbody></table></div></section>
+
+<section class="band" style="padding-top:0"><div class="in"><h2>One cycle is four rounds of squat, bench, deadlift and press</h2>
+<p>These are the main lift percentages from the old code. Blue sets are "as many reps as you can", and those are what tell us whether you got stronger.</p>
+<div class="rounds" id="rounds"></div>
+<div class="two"><div><h3>How the old app raised your max</h3><p>Only the last set of round 3 counted. Skip that one set and a whole cycle of work changed nothing. A max could never go down either.</p></div>
+<div><h3>What I propose</h3><p>Use your best blue set from rounds 1 to 3, ignoring sets above 10 reps because the estimate gets unreliable. The app suggests a new max and shows which set it came from. You accept, edit or keep the old one, and can go lower. This changes the program, so it's your call.</p></div></div></div></section>
+
+<section class="band" style="padding-top:0"><div class="in"><h2>The phone does everything, and the network is optional</h2>
+<div class="arch"><div class="a1"><b>Screens</b><span>Expo and React Native, in TypeScript. Today, Lift, Rest, Cycle, History and Settings. They show state and send actions like "set done". No training maths here.</span></div>
+<div class="a2"><b>Training engine</b><span>Plain functions with no Expo, database or clock inside. Program and history go in; next workout, plates, trimmed session and suggested max come out. Quick to test exhaustively.</span></div>
+<div class="a3"><b>On-phone storage</b><span>SQLite, using Drizzle for queries and upgrades. A set is saved before the screen moves on, so killing the app can't lose it.</span></div>
+<div class="a4"><b>Homelab, later</b><span>An optional Docker container that receives backups. If it's down, the gym doesn't notice.</span></div></div>
+<table><thead><tr><th>Decision</th><th>Why</th></tr></thead><tbody>
+<tr><th>Programs are data files</th><td>Adding a program shouldn't mean changing app code. Files are checked when loaded, and a cycle keeps its own copy, so an update can't change it midway.</td></tr>
+<tr><th>Save both the plan and what happened</th><td>Each set stores planned weight and reps, actual weight and reps, and done or skipped. History stays true even if the maths changes later.</td></tr>
+<tr><th>Work out "what's next" from history</th><td>There's no separate "current day" counter to drift out of step.</td></tr>
+<tr><th>Rest is an end time, not a running counter</th><td>Lock the phone or kill the app and the remaining time is still right. The system delivers the alert.</td></tr>
+<tr><th>Weights keep the unit you typed</th><td>Converting between lb and kg back and forth creates numbers you can't load.</td></tr>
+<tr><th>One app, not a set of packages</th><td>The engine is a folder with an enforced import rule. Split it out only when something else needs it.</td></tr>
+<tr><th>Start fresh</th><td>Bring over the program numbers and test cases. Leave behind Effect, Astro, Postgres and the API.</td></tr></tbody></table>
+<h3 style="margin-top:30px">What gets stored</h3>
+<p><code>cycle</code> holds the maxes and program copy. <code>session</code> is one visit to the gym. <code>set_log</code> is one planned set and its result. <code>exercise_pref</code> remembers your swaps and last weights. Records have globally unique IDs and edit times from day one, so sync can be added without rebuilding the database.</p></div></section>
+
+<section class="band" style="padding-top:0"><div class="in"><h2>What could go wrong</h2><table><thead><tr><th>Risk</th><th>What we do about it</th></tr></thead><tbody>
+<tr><th>The rest alert is late on a locked phone</th><td>Android can delay alerts to save battery, and exact ones may need a permission. Test this on your phone before building anything else. If Expo's notifications fall short, write a small native Android timer.</td></tr>
+<tr><th>A wrong weight on the bar</th><td>Test every program, round and rounding case. Check the results against the source spreadsheet, not just the old code.</td></tr>
+<tr><th>An update damages your history</th><td>Test every database upgrade against saved copies of older versions. Back up automatically before upgrading.</td></tr>
+<tr><th>You lose the phone</th><td>Export and import a full backup file in the first release. Homelab backup follows.</td></tr>
+<tr><th>We can't publish PRIME</th><td>It comes from someone's spreadsheet and I don't know its terms. Private use can start now. Before going public, get permission or ship a different default program.</td></tr></tbody></table></div></section>
+
+<section class="band" style="padding-top:0"><div class="in"><h2>Build it in four steps, each proven before the next</h2><ol>
+<li><strong>Prove the timer.</strong> A bare app on your phone. Pass: 20 locked-phone alerts in a row, each within 2 seconds.</li>
+<li><strong>Make one workout great.</strong> Lift, Rest, Skip and "short on time", saved on the phone. Pass: you finish a real session without wanting your notes app.</li>
+<li><strong>Complete the cycle.</strong> All 16 workouts, new maxes, history, exercise swaps, and backup. Pass: two weeks of real training with no lost or wrong sets.</li>
+<li><strong>Open it up.</strong> Public repo, more programs and a web demo. Then homelab backup, a live lock-screen countdown and iPhone.</li></ol>
+<div class="two" style="margin-top:14px"><div><h3>How changes ship</h3><p>Each bug gets a failing test, a fix and a pull request. Automated checks run a whole workout on an emulator. You approve every merge and release. AI that reads public issues never holds signing keys.</p></div>
+<div><h3>How agents help</h3><p>Once the engine's inputs and outputs are agreed, separate agents can build the engine, storage and screens, and another can review. Before then they'd just guess differently.</p></div></div></div></section>
+
+<section class="band yel"><div class="in"><h2>Four questions for you</h2><ol>
+<li><strong>Is PRIME still the program you want to run?</strong> I'd start with it, since it's what your old app was built for.</li>
+<li><strong>Pounds or kilos, and which plates does your gym have?</strong> I assumed pounds, a 45 lb bar, and plates from 45 down to 2.5.</li>
+<li><strong>How long do you usually have to train?</strong> I'd make 60 minutes the default. That keeps the main lift, the variation and three accessories at three sets each.</li>
+<li><strong>Can any strong blue set raise your max, or only round 3?</strong> I'd count any of them, so one skipped set can't waste a cycle.</li></ol></div></section>
+
+<script>{
+const COST={main:220,vari:160,acc:130},REST={main:180,vari:120,acc:90};
+const mk=()=>[['Squat','main',[[140,'10'],[175,'5'],[205,'5'],[235,'5'],[270,'5+'],[270,'5+']]],['Box squat','vari',190,'6 to 10',8],['Leg press','acc',140,'8 to 12',10],['Leg extension','acc',80,'10 to 15',12],['Leg curl','acc',80,'10 to 15',12],['Calf raise','acc',95,'10 to 15',12]].map(([name,kind,w,t,r])=>({name,kind,sets:kind=='main'?w.map(([w,t])=>({w,t,r:parseInt(t),s:''})):Array.from({length:6},()=>({w,t,r,s:''}))}));
+// Cut from the bottom: main lift always stays, then variation, then accessories three sets at a time.
+function trim(ex,secs){let t=0,full=false;const keep=new Set(),units=[];
+ for(const k of['main','vari'])for(const e of ex)if(e.kind==k)for(const s of e.sets)if(!s.s)units.push([k,[s]]);
+ for(const h of[0,3])for(const e of ex)if(e.kind=='acc'){const g=e.sets.slice(h,h+3).filter(s=>!s.s);if(g.length)units.push(['acc',g])}
+ for(const[k,g]of units){const c=COST[k]*g.length;if(k=='main'||(!full&&t+c<=secs)){t+=c;g.forEach(s=>keep.add(s))}else full=true}
+ return keep}
+const $=i=>document.getElementById(i);
+const col={45:['#1457c8','#fff',126,29],35:['#ffcf00','#000',110,26],25:['#1b8443','#fff',94,24],10:['#fff','#000',72,23],5:['#d3261d','#fff',56,20],2.5:['#55524a','#fff',44,24]};
+const plates=w=>{let p=(w-45)/2,o=[];for(const x of[45,35,25,10,5,2.5])while(p>=x){o.push(x);p-=x}return o};
+const bar=w=>'<div class="bar" role="img" aria-label="Plates per side: '+(plates(w).join(', ')||'none')+'"><div class="col"></div>'+plates(w).map(p=>{const[b,c,h,wd]=col[p];return`<div class="pl" style="background:${b};color:${c};height:${h}px;width:${wd}px;${p==10?'box-shadow:inset 0 0 0 2px #000':''}">${p}</div>`}).join('')+'</div>';
+const change=(a,b)=>{const x=plates(a),y=plates(b);let i=0;while(i<x.length&&x[i]===y[i])i++;const off=x.slice(i),on=y.slice(i);if(!off.length&&!on.length)return'Same plates';return[off.length?'Take off '+off.join(', '):'',on.length?(off.length?'add ':'Add ')+on.join(', '):''].filter(Boolean).join(', ')+' per side'};
+let S,undo=[];
+const start=d=>{S=d?.ex?d:{ex:mk(),view:'lift',end:0,len:1,last:null,sheet:false};if(!d?.ex)S.ex[0].sets.slice(0,3).forEach(s=>s.s='done');draw()};
+const cur=()=>{for(let e=0;e<S.ex.length;e++){const i=S.ex[e].sets.findIndex(s=>!s.s);if(i>=0)return[e,i]}return null};
+const barbell=e=>e.kind!='acc';
+const clock=()=>{const n=Math.max(0,Math.ceil((S.end-Date.now())/1000));return[n,Math.floor(n/60)+':'+String(n%60).padStart(2,'0')]};
+const pips=(e,i)=>'<div class="pips">'+e.sets.map((s,j)=>`<i class="${j==i&&!s.s?'now':s.s}"></i>`).join('')+'</div>';
+function draw(){const c=cur(),el=$('scr');if(!c&&S.view!='list')S.view='end';const e=c&&S.ex[c[0]],s=c&&e.sets[c[1]];let h='';
+ el.className='scr'+(S.view=='rest'?' rest':'');
+ if(S.view=='lift')h=`<div class="top"><b>${e.name}</b><button data-a="list">Workout</button></div>${pips(e,c[1])}
+  <div class="mid"><div class="big">${s.w}<small>lb</small></div><div class="reps">${s.t.endsWith('+')?s.r+' reps, more if you can':s.t+' reps'}</div>${barbell(e)?bar(s.w):'<div style="height:24px"></div>'}<div>Set ${c[1]+1} of ${e.sets.length}</div></div>
+  <div class="step"><button data-a="w-" aria-label="Less weight">−</button><span>${s.w} lb</span><button data-a="w+" aria-label="More weight">+</button></div>
+  <div class="step"><button data-a="r-" aria-label="Fewer reps">−</button><span>${s.r} reps</span><button data-a="r+" aria-label="More reps">+</button></div>
+  <button class="go" data-a="done">Done</button><div class="row">${undo.length?'<button data-a="undo">Undo</button>':''}<button data-a="sheet">Skip</button></div>`;
+ if(S.view=='rest'){const[le,li]=S.last,l=S.ex[le].sets[li],same=le==c[0]&&barbell(e);
+  h=`<div class="fill" id="fill"></div><div class="top"><b>Rest</b><button data-a="undo">Undo set</button></div>
+  <div class="mid"><div class="big" id="clk"></div><div class="reps" style="margin-top:18px">Next: ${le==c[0]?'':e.name+', '}${s.w} lb for ${s.t}</div>${barbell(e)?`<div>${same?change(l.w,s.w):'Load '+(plates(s.w).join(', ')||'an empty bar')+' per side'}</div>${bar(s.w)}`:''}</div>
+  <div class="step"><button data-a="l-" aria-label="Fewer reps on last set">−</button><span>You did ${l.w} lb × ${l.r}</span><button data-a="l+" aria-label="More reps on last set">+</button></div>
+  <button class="go" data-a="go">Start next set</button><div class="row"><button data-a="+30">Add 30 seconds</button><button data-a="sheet">Skip</button></div>`}
+ if(S.view=='list')h=`<div class="top"><b>Squat day, round 1</b></div><div class="list">${S.ex.map(e=>{const d=e.sets.filter(s=>s.s=='done').length,k=e.sets.filter(s=>s.s=='skipped').length;return`<div>${e.name}<span>${d} done${k?', '+k+' skipped':''}${6-d-k?', '+(6-d-k)+' left':''}</span></div>`}).join('')}</div>${c?`<b>How long do you have left?</b><div class="row"><button data-a="t15">15 min</button><button data-a="t30">30 min</button><button data-a="t45">45 min</button></div><div style="height:12px"></div><button class="go" data-a="back">Back to ${e.name.toLowerCase()}</button>`:'<button class="go" data-a="reset">Start over</button>'}${undo.length?'<div class="row"><button data-a="undo">Undo</button></div>':''}`;
+ if(S.view=='end'){const all=S.ex.flatMap(e=>e.sets),d=all.filter(s=>s.s=='done').length,m=S.ex[0].sets.filter(s=>s.s=='done').length;
+  h=`<div class="top"><b>Workout finished</b></div><div class="mid"><div class="big">${d}<small>sets done</small></div><div class="reps" style="margin-top:16px">${36-d} skipped. ${m?'Bench is next.':'Squat stays next.'}</div></div><button class="go" data-a="reset">Start over</button><div class="row"><button data-a="undo">Undo</button><button data-a="list">See workout</button></div>`}
+ if(S.sheet&&c)h+=`<div class="sheet"><b style="font-size:20px">Skip what?</b><button data-a="sk1">This set</button><button data-a="skx">The rest of ${e.name.toLowerCase()}</button><b>Short on time? Time left:</b><div class="row"><button data-a="t15">15 min</button><button data-a="t30">30 min</button><button data-a="t45">45 min</button></div><button data-a="ske">End workout</button><button data-a="x" style="background:none">Cancel</button></div>`;
+ el.innerHTML=h;tick()}
+function tick(){if(S?.view!='rest'||!$('clk'))return;const[n,t]=clock();$('clk').textContent=n?t:'Go';$('fill').style.height=Math.min(100,n/S.len*100)+'%'}
+$('scr').addEventListener('click',ev=>{const a=ev.target.closest('button')?.dataset.a;if(!a)return;const c=cur(),e=c&&S.ex[c[0]],s=c&&e.sets[c[1]];
+ const save=()=>{undo.push(JSON.stringify({...S,sheet:false}))};
+ if(a=='undo'){if(undo.length){S=JSON.parse(undo.pop());if(S.view=='rest'&&S.end<Date.now())S.view='lift'}}
+ else if(a=='reset'){undo=[];return start()}
+ else if(a=='w+'||a=='w-'){const w=Math.max(barbell(e)?45:5,s.w+(a=='w+'?5:-5));if(e.kind=='main')s.w=w;else e.sets.forEach(x=>{if(!x.s)x.w=w})}
+ else if(a=='r+')s.r++;else if(a=='r-')s.r=Math.max(0,s.r-1);
+ else if(a=='l+'||a=='l-'){const l=S.ex[S.last[0]].sets[S.last[1]];l.r=Math.max(0,l.r+(a=='l+'?1:-1))}
+ else if(a=='done'){save();s.s='done';S.last=c;S.len=REST[e.kind];S.end=Date.now()+S.len*1000;S.view='rest'}
+ else if(a=='go')S.view='lift';
+ else if(a=='+30'){S.end=Math.max(Date.now(),S.end)+30000;S.len=Math.max(S.len,(S.end-Date.now())/1000)}
+ else if(a=='list'||a=='sheet'||a=='x'){if(a=='list')S.view='list';S.sheet=a=='sheet'}
+ else if(a=='back')S.view=S.end>Date.now()&&S.last?'rest':'lift';
+ else{save();if(a=='sk1')s.s='skipped';if(a=='skx')e.sets.forEach(x=>x.s||(x.s='skipped'));if(a=='ske')S.ex.forEach(x=>x.sets.forEach(y=>y.s||(y.s='skipped')));
+  if(a[0]=='t'){const k=trim(S.ex,a.slice(1)*60);S.ex.forEach(x=>x.sets.forEach(y=>{if(!y.s&&!k.has(y))y.s='skipped'}))}S.sheet=false}
+ draw();$('scr').querySelector(`[data-a="${a}"]`)?.focus({preventScroll:true})});
+setInterval(tick,250);
+$('bud').innerHTML=[30,45,60,90].map(m=>{const ex=mk(),k=trim(ex,m*60);const n=t=>ex.filter(e=>e.kind==t).flatMap(e=>e.sets).filter(s=>k.has(s)).length;
+ return`<b>${m} min</b><div class="seg">`+[['main','Main','#d3261d'],['vari','Variation','#1457c8'],['acc','Accessories','#1b8443']].map(([t,l,c])=>n(t)?`<i style="width:${n(t)*COST[t]/54}%;background:${c}" title="${l}: ${n(t)} sets">${n(t)}</i>`:'').join('')+'</div>'}).join('');
+$('rounds').innerHTML=[['Fives','Two sets of 5 or more at 85%',[45,55,65,75,85,85],[4,5]],['Threes','Two sets of 3 or more at 90%',[50,60,70,80,90,90],[4,5]],['Peak','One rep or more at 95%',[50,70,80,85,90,95],[5]],['Deload','Sets of 5 at 70%, to recover',[50,60,70,70,70,70],[]]].map(([n,d,p,a],i)=>`<div><div class="sets" role="img" aria-label="Percent of max: ${p.join(', ')}">${p.map((x,j)=>`<i class="${a.includes(j)?'a':''}" style="height:${x}%">${x}</i>`).join('')}</div><h3>Round ${i+1}: ${n}</h3><span>${d}</span></div>`).join('');
+const hot=window.claude?.hot;hot?.snapshot?.(()=>S);if(hot?.ready)hot.ready(start);else start(hot?.data);
+}</script></body></html>

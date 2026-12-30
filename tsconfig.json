@@ -1,24 +1,12 @@
 {
-	"files": [],
-	"references": [
-		{ "path": "packages/shared" },
-		{ "path": "packages/backend" },
-		{ "path": "packages/frontend" }
-	],
+	"extends": "expo/tsconfig.base",
 	"compilerOptions": {
-		"lib": ["ESNext"],
-		"target": "ESNext",
-		"module": "ESNext",
-		"moduleDetection": "force",
-		"jsx": "react-jsx",
-		"moduleResolution": "bundler",
-		"allowImportingTsExtensions": true,
-		"verbatimModuleSyntax": true,
-		"noEmit": true,
+		// Android's JavaScript engine lacks newer methods such as toSorted, so using one is a type error.
+		"lib": ["DOM", "DOM.Iterable", "ES2022"],
 		"strict": true,
-		"skipLibCheck": true,
-		"noFallthroughCasesInSwitch": true,
 		"noUncheckedIndexedAccess": true,
-		"noImplicitOverride": true
-	}
+		"types": ["bun"],
+		"paths": { "@/*": ["./src/*"] }
+	},
+	"exclude": ["node_modules", "dist", "android", "ios"]
 }
