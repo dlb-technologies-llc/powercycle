@@ -137,7 +137,7 @@ test("the summary compares a lift with the last time, and stays quiet the first 
 	await squatFor("5");
 	await expect(page.getByText(/^Estimated max/)).toHaveCount(0);
 	await tap(page, "Finish workout");
-	for (let i = 0; i < 3; i++) await tap(page, "Skip this workout");
+	for (let i = 0; i < 3; i++) await tap(page, "Skip workout");
 	await squatFor("5");
 	await expect(page.getByText(/^Estimated max 335 lb$/)).toBeVisible();
 	await expect(page.getByText(/^Your best yet\. The estimate was 315 on /)).toBeVisible();
