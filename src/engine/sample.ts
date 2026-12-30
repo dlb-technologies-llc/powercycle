@@ -1,6 +1,6 @@
 import { prime } from "../programs/prime";
 import { saveCardio } from "./cardio";
-import { activeCycle } from "./cycle";
+import { lastCycle } from "./cycle";
 import { suggestMaxes } from "./maxes";
 import { activeSession, currentSet } from "./session";
 import { completeSet, editSet, skipExercise } from "./sets";
@@ -19,7 +19,8 @@ const FIRST_WEIGHT: Record<string, number> = {
 };
 type Chance = (probability: number) => boolean;
 
-/** A believable training history: one finished cycle and half of the next, built by doing the workouts. */
+const CYCLE_DAYS = 41;
+/** A believable five months: three finished cycles and half of the next, built by doing the workouts. */
 export function sampleData(now: number): Data {
 	// The same every time, so tests and screenshots don't change.
 	let seed = 7;
@@ -27,22 +28,48 @@ export function sampleData(now: number): Data {
 		seed = (seed * 16807) % 2147483647;
 		return seed / 2147483647 < probability;
 	};
-	const maxes = { squat: 315, bench: 225, deadlift: 385, press: 140 };
-	let d = trainCycle(emptyData(), maxes, now - 62 * DAY, 16, chance);
-	const finished = activeCycle(d);
-	if (finished) {
-		const { squat, bench, deadlift, press } = suggestMaxes(d, finished);
-		const newMaxes = {
-			squat: squat.suggested,
-			bench: bench.suggested,
-			deadlift: deadlift.suggested,
-			press: press.suggested,
-		};
-		d = trainCycle(d, newMaxes, now - 21 * DAY, 8, chance);
-	}
-	d = walkPark(d, now - 12 * DAY, 0.8);
-	d = walkPark(d, now - 5 * DAY, 1.4);
-	return saveCardio(d, [ride(now, 3, 30, "30 min Low Impact Ride"), ride(now, 10, 20, "20 min Recovery Ride")]);
+	const lastStart = now - 21 * DAY;
+	let d = trainCycle(
+		emptyData(),
+		{ squat: 285, bench: 205, deadlift: 350, press: 125 },
+		lastStart - 3 * CYCLE_DAYS * DAY,
+		16,
+		chance,
+	);
+	for (const [cyclesAgo, workouts] of [
+		[2, 16],
+		[1, 16],
+		[0, 8],
+	] as const)
+		d = trainCycle(d, newMaxes(d), lastStart - cyclesAgo * CYCLE_DAYS * DAY, workouts, chance);
+	for (const [daysAgo, laps] of [
+		[47, 1],
+		[40, 1.2],
+		[33, 0.8],
+		[19, 1],
+		[12, 0.8],
+		[5, 1.4],
+		[1, 0.6],
+	] as const)
+		d = walkPark(d, now - daysAgo * DAY, laps);
+	return saveCardio(d, [
+		ride(now, 3, 30, "30 min Low Impact Ride"),
+		ride(now, 10, 20, "20 min Recovery Ride"),
+		ride(now, 26, 45, "45 min Power Zone Endurance Ride"),
+		ride(now, 38, 30, "30 min Low Impact Ride"),
+	]);
+}
+
+function newMaxes(d: Data): Maxes {
+	const finished = lastCycle(d);
+	if (!finished) throw new Error("There's no cycle to work out maxes from.");
+	const { squat, bench, deadlift, press } = suggestMaxes(d, finished);
+	return {
+		squat: squat.suggested,
+		bench: bench.suggested,
+		deadlift: deadlift.suggested,
+		press: press.suggested,
+	};
 }
 
 function trainCycle(d: Data, maxes: Maxes, start: number, workouts: number, chance: Chance): Data {
@@ -74,7 +101,9 @@ function train(before: Data, round: number, day: number, start: number, chance: 
 /** What you'd correct after a set: extra reps when going all out, a real first weight, and an RPE. */
 function logSet(before: Data, set: SetLog, time: number, chance: Chance): Data {
 	if (set.kind === "main")
-		return set.amrap ? editSet(before, set.id, { reps: set.planReps + (chance(0.6) ? 1 : 0) }, time) : before;
+		return set.amrap
+			? editSet(before, set.id, { reps: set.planReps + (chance(0.35) ? 2 : chance(0.7) ? 1 : 0) }, time)
+			: before;
 	let d = before;
 	const weight = FIRST_WEIGHT[set.exercise];
 	const isKnown = Object.values(d.sets).some(
