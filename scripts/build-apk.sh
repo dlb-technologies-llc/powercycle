@@ -1,16 +1,26 @@
 #!/usr/bin/env bash
 # Builds a signed release APK using Docker, so you don't need Java or the Android SDK.
 # Updates only install over an app signed with the same key: back up $KEYS.
+# CHANNEL=preview makes an APK for testing updates before they reach real phones.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 KEYS="${POWERCYCLE_KEYS:-$HOME/.powercycle-signing}"
 IMAGE=reactnativecommunity/react-native-android:latest
 ABIS="${ABIS:-arm64-v8a}"
+CHANNEL="${CHANNEL:-production}"
 WORK="$PWD/.build"
-in_docker() { docker run --rm -u "$(id -u):$(id -g)" -e HOME=/work/home -e GRADLE_USER_HOME=/work/gradle -v "$WORK:/work" -v "$KEYS:/keys" "$@"; }
+in_docker() {
+	docker run --rm -u "$(id -u):$(id -g)" -e HOME=/work/home -e GRADLE_USER_HOME=/work/gradle \
+		-v "$WORK:/work" -v "$KEYS:/keys" "$@"
+}
 
 # Updates only reach an APK with the same runtimeVersion, so each new APK starts its own.
-bun -e 'const { version, runtimeVersion } = require("./app.json").expo; if (version !== runtimeVersion) { console.error(`Set version and runtimeVersion to the same new number in app.json (now ${version} and ${runtimeVersion}).`); process.exit(1); }'
+VERSION=$(bun -p 'require("./app.json").expo.version')
+RUNTIME=$(bun -p 'require("./app.json").expo.runtimeVersion')
+if [ "$VERSION" != "$RUNTIME" ]; then
+	echo "Set version and runtimeVersion to the same new number in app.json (now $VERSION and $RUNTIME), and raise versionCode." >&2
+	exit 1
+fi
 
 mkdir -p "$WORK/app" "$WORK/home" "$WORK/gradle" "$KEYS"
 chmod 700 "$KEYS"
@@ -20,21 +30,21 @@ if [ ! -f "$KEYS/release.keystore" ]; then
 fi
 
 tar --exclude=./.build --exclude=./.git --exclude=./dist --exclude=./android --exclude=./test-results -cf - . | tar -xf - -C "$WORK/app"
-# CHANNEL=preview makes an APK for testing updates before they reach real phones.
-CHANNEL="${CHANNEL:-production}"
 sed -i "s/\"expo-channel-name\": \"production\"/\"expo-channel-name\": \"$CHANNEL\"/" "$WORK/app/app.json"
-(cd "$WORK/app" && CI=1 bunx expo prebuild --platform android --clean --no-install)
-in_docker -w /work/app/android "$IMAGE" sh -c "
-	PW=\$(cat /keys/password)
-	./gradlew :app:assembleRelease --no-daemon --console=plain -PreactNativeArchitectures=$ABIS \
-		-Pandroid.injected.signing.store.file=/keys/release.keystore -Pandroid.injected.signing.store.password=\$PW \
-		-Pandroid.injected.signing.key.alias=powercycle -Pandroid.injected.signing.key.password=\$PW"
-VERSION=$(bun -p 'require("./app.json").expo.version')
-if [ "$CHANNEL" != production ]; then
-	cp "$WORK/app/android/app/build/outputs/apk/release/app-release.apk" "powercycle-$VERSION-$CHANNEL.apk"
-	echo "Built powercycle-$VERSION-$CHANNEL.apk"
-	exit 0
+if ! grep -qF "\"expo-channel-name\": \"$CHANNEL\"" "$WORK/app/app.json"; then
+	echo "Couldn't set the update channel to $CHANNEL. Check expo-channel-name in app.json." >&2
+	exit 1
 fi
-cp "$WORK/app/android/app/build/outputs/apk/release/app-release.apk" "powercycle-$VERSION.apk"
-./scripts/native-fingerprint.sh > native-fingerprint.txt
-echo "Built powercycle-$VERSION.apk"
+(cd "$WORK/app" && CI=1 bunx expo prebuild --platform android --clean --no-install)
+in_docker -e ABIS="$ABIS" -w /work/app/android "$IMAGE" sh -c '
+	PASSWORD=$(cat /keys/password)
+	./gradlew :app:assembleRelease --no-daemon --console=plain "-PreactNativeArchitectures=$ABIS" \
+		-Pandroid.injected.signing.store.file=/keys/release.keystore "-Pandroid.injected.signing.store.password=$PASSWORD" \
+		-Pandroid.injected.signing.key.alias=powercycle "-Pandroid.injected.signing.key.password=$PASSWORD"'
+
+APK="powercycle-$VERSION.apk"
+[ "$CHANNEL" = production ] || APK="powercycle-$VERSION-$CHANNEL.apk"
+cp "$WORK/app/android/app/build/outputs/apk/release/app-release.apk" "$APK"
+# Updates are checked against the APK on real phones, so a preview build doesn't count.
+if [ "$CHANNEL" = production ]; then ./scripts/native-fingerprint.sh > native-fingerprint.txt; fi
+echo "Built $APK"
