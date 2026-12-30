@@ -78,7 +78,8 @@ async function importWorkouts(): Promise<number> {
 		found.push({ id, kind, title: record.title ?? "", startedAt, endedAt, ...measured, updatedAt: now });
 	}
 	// The test profile is for made-up data, so real workouts never go there.
-	if (getProfile() === "mine") act((d) => saveCardio(d, found));
+	if (getProfile() === "mine" && !act((d) => saveCardio(d, found)))
+		throw new Error("Your Peloton workouts couldn't be saved. Try again.");
 	return found.length;
 }
 

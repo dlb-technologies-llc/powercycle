@@ -4,13 +4,22 @@ import type { Cardio, Data, Walk } from "./types";
 
 export const CARDIO_NAME: Record<Cardio["kind"], string> = { ride: "Ride", walk: "Walk", run: "Run", row: "Row" };
 
-/** Adds new workouts and refreshes ones already here. Ones you removed stay removed. */
+/**
+ * Adds new workouts and refreshes ones already here. Ones you removed stay removed, and a number that
+ * can no longer be read, say because you took back a permission, keeps the value it had.
+ */
 export function saveCardio(d: Data, found: Omit<Cardio, "hidden">[]): Data {
 	const cardio = { ...d.cardio };
 	let changed = false;
 	for (const entry of found) {
 		const old = cardio[entry.id];
-		const next = { ...entry, hidden: old?.hidden ?? false };
+		const next: Cardio = {
+			...entry,
+			meters: entry.meters ?? old?.meters ?? null,
+			calories: entry.calories ?? old?.calories ?? null,
+			heartRate: entry.heartRate ?? old?.heartRate ?? null,
+			hidden: old?.hidden ?? false,
+		};
 		if (old && isSameRecord(old, next)) continue;
 		cardio[entry.id] = next;
 		changed = true;
@@ -19,7 +28,7 @@ export function saveCardio(d: Data, found: Omit<Cardio, "hidden">[]): Data {
 }
 /** Nothing new in it, apart from when it was brought in. */
 const isSameRecord = (a: Cardio, b: Cardio) =>
-	JSON.stringify({ ...a, updatedAt: 0 }) === JSON.stringify({ ...b, updatedAt: 0 });
+	(Object.keys(b) as (keyof Cardio)[]).every((field) => field === "updatedAt" || a[field] === b[field]);
 
 export function hideCardio(d: Data, id: string, now: number): Data {
 	const entry = d.cardio[id];

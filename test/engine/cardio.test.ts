@@ -59,3 +59,23 @@ test("a run on both is counted here, and a ride at the same time as a walk is ke
 	]);
 	expect(shownCardio(both).map((x) => x.id)).toEqual(["row"]);
 });
+
+test("a number Peloton no longer shares keeps its value, and nothing new means nothing saved", () => {
+	const ride = {
+		id: "ride",
+		kind: "ride" as const,
+		title: "",
+		startedAt: T,
+		endedAt: T + 1_200_000,
+		meters: 9000,
+		calories: 210,
+		heartRate: 140,
+		updatedAt: T,
+	};
+	const d = saveCardio(emptyData(), [ride]);
+	expect(saveCardio(d, [{ ...ride, meters: null, heartRate: null, updatedAt: T + 1 }])).toBe(d);
+	// Storage hands fields back in its own order.
+	const reloaded = { ...d, cardio: { ride: { hidden: false, ...ride } } };
+	expect(saveCardio(reloaded, [{ ...ride, updatedAt: T + 1 }])).toBe(reloaded);
+	expect(saveCardio(d, [{ ...ride, calories: 215 }]).cardio.ride?.calories).toBe(215);
+});
