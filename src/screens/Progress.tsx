@@ -45,7 +45,7 @@ export function Progress({ onBack }: { onBack: () => void }) {
 			)}
 			{dates.length ? (
 				<Text variant="small" soft>
-					{`Estimated from your all-out sets, and any you rated RPE\u00a08 or more.${missing.length ? ` None yet for ${missing.join(", ")}.` : ""}`}
+					{`Estimated from your all-out sets, and your top sets when finding your maxes.${missing.length ? ` None yet for ${missing.join(", ")}.` : ""}`}
 				</Text>
 			) : null}
 			{weeks.length ? (
