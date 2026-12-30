@@ -12,10 +12,11 @@ const WALK_ALERT = "walk-done";
 
 export async function setUpNotifications() {
 	Notifications.setNotificationHandler({
-		// With the app open the screen already shows it, so just make the sound.
-		handleNotification: async () => ({
-			shouldShowBanner: false,
-			shouldShowList: false,
+		// With the app open the screen already shows a rest ending, so just make the sound. A walk that
+		// was finished for you isn't on screen, so that one shows.
+		handleNotification: async ({ request }) => ({
+			shouldShowBanner: request.identifier === WALK_ALERT,
+			shouldShowList: request.identifier === WALK_ALERT,
 			shouldPlaySound: true,
 			shouldSetBadge: false,
 		}),

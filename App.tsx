@@ -26,8 +26,7 @@ import { Setup } from "./src/screens/Setup";
 import { Walk } from "./src/screens/Walk";
 import { Workout } from "./src/screens/Workout";
 import {
-	act,
-	closeStale,
+	closeLeftBehind,
 	dismissError,
 	getData,
 	openStore,
@@ -117,7 +116,7 @@ function Main() {
 		refresh();
 		const sub = AppState.addEventListener("change", (state) => {
 			if (state !== "active") return;
-			act(closeStale);
+			closeLeftBehind();
 			refresh();
 		});
 		return () => sub.remove();

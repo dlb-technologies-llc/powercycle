@@ -29,12 +29,12 @@ const showError = (text: string) => {
 };
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-/** Closes any workout or walk you left behind. */
-export const closeStale = (d: Data, now: number) => closeStaleWalk(closeStaleSessions(d, now), now);
+const closeStale = (d: Data, now: number) => closeStaleWalk(closeStaleSessions(d, now), now);
 
 /** Works on this profile's data from now on. */
-function startProfile(next: Profile, opened: Data) {
-	data = opened;
+function startProfile(next: Profile, opened: ReturnType<typeof openData>) {
+	opened.saveHere();
+	data = opened.data;
 	profile = next;
 	undoSteps = [];
 	// Rest and bar defaults come from the app, not from saved settings.
@@ -88,6 +88,9 @@ function commit(next: Data): boolean {
 	notify();
 	return true;
 }
+
+/** Closes any workout or walk you left behind. Call it whenever the app comes back. */
+export const closeLeftBehind = () => commitTellingWalkEnded(closeStale(data, Date.now()));
 
 /** Saves, and lets you know if that finished a walk you'd forgotten. */
 function commitTellingWalkEnded(next: Data) {

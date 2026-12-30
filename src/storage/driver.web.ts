@@ -5,11 +5,16 @@ const FILE: Record<Profile, string> = { mine: "powercycle", test: "powercycle-te
 const KEY = "powercycle-profile";
 let file = FILE.mine;
 
-export const openData = (profile: Profile): Data => {
+/** Reads a profile. Saving stays where it was until you call `saveHere`, so a switch can't stop halfway. */
+export const openData = (profile: Profile): { data: Data; saveHere: () => void } => {
 	const raw = localStorage.getItem(FILE[profile]);
 	const data = raw ? Data.parse(JSON.parse(raw)) : emptyData();
-	file = FILE[profile];
-	return data;
+	return {
+		data,
+		saveHere: () => {
+			file = FILE[profile];
+		},
+	};
 };
 export const saveData = (_prev: Data, next: Data) => localStorage.setItem(file, JSON.stringify(next));
 /** Add ?sample to the address to start in the test profile. */

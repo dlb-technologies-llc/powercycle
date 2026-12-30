@@ -18,13 +18,16 @@ const connect = (profile: Profile): Db => {
 	};
 };
 
-/** Opens a profile and saves to it from then on. If it can't be opened, saving stays where it was. */
-export const openData = (profile: Profile): Data => {
+/** Reads a profile. Saving stays where it was until you call `saveHere`, so a switch can't stop halfway. */
+export const openData = (profile: Profile): { data: Data; saveHere: () => void } => {
 	const next = connect(profile);
 	migrate(next);
-	const data = load(next);
-	db = next;
-	return data;
+	return {
+		data: load(next),
+		saveHere: () => {
+			db = next;
+		},
+	};
 };
 export const saveData = (prev: Data, next: Data) => save(db, prev, next);
 export const lastProfile = (): Profile => (Storage.getItemSync(KEY) === "test" ? "test" : "mine");
