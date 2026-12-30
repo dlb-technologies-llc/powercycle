@@ -179,6 +179,9 @@ test("driving off ends the walk where you got in, and the drive never counts", (
 	expect(activeWalk(d)).toBeUndefined();
 	expect(Math.abs(only(d).meters - whole().meters)).toBeLessThan(15);
 	expect(walkMs(only(d), 0)).toBeLessThan(1_230_000);
+	// Odd fast readings while you stand and chat aren't a car.
+	const chat = Array.from({ length: 120 }, (_, i) => home(i * 2 + 2, 0, { speed: i % 8 === 0 ? 12 : 0 }));
+	expect(activeWalk(addPoints(begun(), [...MILE, ...chat]))).toBeDefined();
 	// One odd reading isn't a car.
 	const odd = addPoints(begun(), [...MILE, home(2, 3, { speed: 12 }), home(4, 6), home(8, 14)]);
 	expect(only(odd).last?.fast).toBeUndefined();

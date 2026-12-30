@@ -47,6 +47,8 @@ function measurePoint(walk: Walk, point: GpsPoint): Walk {
 		const fast = (last.fast ?? 0) + 1;
 		return fast >= DRIVING_POINTS ? endForgottenWalk(walk, point.at) : { ...walk, last: { ...last, fast } };
 	}
+	// The odd fast reading while you stand still is only GPS, so it has to be in a row.
+	if (last.fast && point.speed !== null) return measurePoint({ ...walk, last: { ...last, fast: undefined } }, point);
 	const meters = metersBetween([last.lat, last.lon], [point.lat, point.lon]);
 	const isRealMove = meters >= farEnough(point) && meters / ((point.at - last.at) / 1000) <= TOP_SPEED;
 	return isRealMove ? moveMark(extendLine(walk, last, point, meters)) : walk;
