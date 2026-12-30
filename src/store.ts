@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from "react";
-import { closeStale, revert } from "./engine/actions";
 import { sampleData } from "./engine/sample";
+import { closeStaleSessions } from "./engine/start-finish";
 import { type Data, defaultSettings, type Profile } from "./engine/types";
+import { revert } from "./engine/undo";
 import { activeWalk, addPoints, closeStaleWalk } from "./engine/walk";
 import { syncRestAlert, tellWalkEnded } from "./rest-alert";
 import { lastProfile, openData, rememberProfile, saveData } from "./storage/driver";
@@ -10,55 +11,62 @@ import { onPoints, syncTracking } from "./track";
 let data: Data;
 let profile: Profile = "mine";
 let error: string | null = null;
-let undos: { before: Data; after: Data }[] = [];
+/** Each change that can be undone, oldest first. */
+let undoSteps: { before: Data; after: Data }[] = [];
+const MOST_UNDO_STEPS = 50;
 const listeners = new Set<() => void>();
-const emit = () => {
-	for (const l of listeners) l();
+const notify = () => {
+	for (const listener of listeners) listener();
 };
-const subscribe = (l: () => void) => {
-	listeners.add(l);
-	return () => void listeners.delete(l);
+const subscribe = (listener: () => void) => {
+	listeners.add(listener);
+	return () => void listeners.delete(listener);
 };
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+/** Says something went wrong, without changing anything else. */
+const showError = (text: string) => {
+	error = text;
+	notify();
+};
+const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-/** Closes anything you walked away from. */
-export const tidy = (d: Data, now: number) => closeStaleWalk(closeStale(d, now), now);
+/** Closes any workout or walk you left behind. */
+export const closeStale = (d: Data, now: number) => closeStaleWalk(closeStaleSessions(d, now), now);
 
-function use(next: Profile) {
+/** Reads a profile's data and works on it from now on. Throws if it can't be opened, leaving everything as it was. */
+function loadProfile(next: Profile) {
 	data = openData(next);
 	profile = next;
-	undos = [];
+	undoSteps = [];
 	// Rest and bar defaults come from the app, not from saved settings.
-	commit(tidy({ ...data, settings: defaultSettings(data.settings.unit) }, Date.now()));
+	commit(closeStale({ ...data, settings: defaultSettings(data.settings.unit) }, Date.now()));
 	if (next === "test" && !Object.keys(data.cycles).length) commit(sampleData(Date.now()));
 }
-export function open() {
+/** Opens the profile you used last. Call it once, before anything is shown. */
+export function openStore() {
 	const last = lastProfile();
 	try {
-		use(last);
+		loadProfile(last);
 	} catch (e) {
 		if (last === "mine") throw e;
-		use("mine"); // a broken test profile must never lock you out of your own training
+		loadProfile("mine"); // a broken test profile must never lock you out of your own training
 	}
 	syncWalk();
 }
 /** Swaps to the other profile's data. If it can't be opened, you stay where you are. */
 export function switchProfile(next: Profile): boolean {
 	if (activeWalk(data)) {
-		error = "Finish your walk first, so it's saved in the right place.";
-		emit();
+		showError("Finish your walk first, so it's saved in the right place.");
 		return false;
 	}
 	try {
-		use(next);
+		loadProfile(next);
 		rememberProfile(next);
 	} catch (e) {
-		error = `The other profile couldn't be opened. ${message(e)}`;
-		emit();
+		showError(`The other profile couldn't be opened. ${errorText(e)}`);
 		return false;
 	}
 	syncRestAlert(data);
-	emit();
+	notify();
 	return true;
 }
 
@@ -69,23 +77,21 @@ function commit(next: Data): boolean {
 	try {
 		saveData(prev, next);
 	} catch (e) {
-		error = `That didn't save, so nothing was changed. ${message(e)}`;
-		emit();
+		showError(`That didn't save, so nothing was changed. ${errorText(e)}`);
 		return false;
 	}
 	data = next;
 	error = null;
 	if (prev.rest !== next.rest) syncRestAlert(next);
 	if (prev.walks !== next.walks) syncWalk();
-	emit();
+	notify();
 	return true;
 }
 
 const syncWalk = () => {
 	const walk = activeWalk(data);
 	syncTracking(!!walk && walk.pausedAt === null, (e) => {
-		error = `Your walk isn't being measured. ${message(e)}`;
-		emit();
+		showError(`Your walk isn't being measured. ${errorText(e)}`);
 	});
 };
 // Points arrive here even with the screen off.
@@ -98,32 +104,33 @@ onPoints((points) => {
 });
 
 type Action = (d: Data, now: number) => Data;
+/** Makes a change and saves it. Returns whether it saved. */
 export const act = (action: Action) => commit(action(data, Date.now()));
 /** Like `act`, but Undo can reverse it. */
 export function actUndoable(action: Action) {
 	const before = data;
 	const saved = act(action);
 	if (saved && data !== before) {
-		undos = [...undos.slice(-49), { before, after: data }];
-		emit();
+		undoSteps = [...undoSteps.slice(1 - MOST_UNDO_STEPS), { before, after: data }];
+		notify();
 	}
 	return saved;
 }
 export function undo() {
-	const last = undos.at(-1);
-	if (last && commit(revert(data, last.before, last.after))) {
-		undos = undos.slice(0, -1);
-		emit();
+	const step = undoSteps.at(-1);
+	if (step && commit(revert(data, step.before, step.after))) {
+		undoSteps = undoSteps.slice(0, -1);
+		notify();
 	}
 }
 /** Undo only reaches back within the current workout. */
 export const clearUndo = () => {
-	undos = [];
-	emit();
+	undoSteps = [];
+	notify();
 };
 export const dismissError = () => {
 	error = null;
-	emit();
+	notify();
 };
 export const getData = () => data;
 export const getProfile = () => profile;
@@ -137,7 +144,7 @@ export const useProfile = () =>
 export const useCanUndo = () =>
 	useSyncExternalStore(
 		subscribe,
-		() => undos.length > 0,
+		() => undoSteps.length > 0,
 		() => false,
 	);
 export const useError = () =>
