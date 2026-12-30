@@ -32,7 +32,7 @@
 							"options": {
 								"patterns": [
 									{
-										"group": ["react", "react-*", "expo*", "**/ui/**", "**/screens/**", "**/store"],
+										"group": ["react", "react-*", "expo*", "**/ui/**", "**/screens/**", "**/store", "**/device/**"],
 										"message": "The engine stays free of React, Expo and storage."
 									}
 								]

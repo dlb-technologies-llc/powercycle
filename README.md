@@ -33,7 +33,12 @@ bun run test:e2e   # whole workouts, in a browser
 | `src/engine`            | All training rules, as plain functions: data in, new data out. No React, Expo or storage |
 | `src/programs`          | Programs, as data                                                                        |
 | `src/storage`           | SQLite on phones, browser storage on web. Add migrations, never edit shipped ones        |
+| `src/device`            | What the phone does: GPS, notifications, Health Connect, app updates, backup files       |
 | `src/store.ts`          | Saves each change first, then shows it. Handles undo                                     |
+| `src/plan.ts`           | The workout you're about to do, and your changes to it                                   |
 | `src/screens`, `src/ui` | What you see                                                                             |
+| `test`, `e2e`           | Rules and storage on their own, and whole workouts in a browser, one file per subject    |
+
+A file ending in `.web.ts` replaces its phone version in the browser and must export the same things. `test/web-twins.test.ts` checks that.
 
 The thinking behind it is in `docs/rfc`. Check that you have permission to share the PRIME program in `src/programs/prime.ts` before making this repo public.

@@ -1,11 +1,11 @@
 import { useSyncExternalStore } from "react";
+import { showWalkEndedAlert, syncRestAlert } from "./device/notifications";
+import { onWalkPoints, syncWalkTracking } from "./device/walk-tracking";
 import { closeStale, revert } from "./engine/actions";
 import { sampleData } from "./engine/sample";
 import { type Data, defaultSettings, type Profile } from "./engine/types";
 import { activeWalk, addPoints, closeStaleWalk } from "./engine/walk";
-import { syncRestAlert, tellWalkEnded } from "./rest-alert";
 import { lastProfile, openData, rememberProfile, saveData } from "./storage/driver";
-import { onPoints, syncTracking } from "./track";
 
 let data: Data;
 let profile: Profile = "mine";
@@ -83,18 +83,18 @@ function commit(next: Data): boolean {
 
 const syncWalk = () => {
 	const walk = activeWalk(data);
-	syncTracking(!!walk && walk.pausedAt === null, (e) => {
+	syncWalkTracking(!!walk && walk.pausedAt === null, (e) => {
 		error = `Your walk isn't being measured. ${message(e)}`;
 		emit();
 	});
 };
 // Points arrive here even with the screen off.
-onPoints((points) => {
+onWalkPoints((points) => {
 	if (!data) return;
 	const id = activeWalk(data)?.id;
 	act((d) => addPoints(d, points));
 	const walk = id ? data.walks[id] : undefined;
-	if (walk && walk.endedAt !== null) tellWalkEnded(walk);
+	if (walk && walk.endedAt !== null) showWalkEndedAlert(walk);
 });
 
 type Action = (d: Data, now: number) => Data;

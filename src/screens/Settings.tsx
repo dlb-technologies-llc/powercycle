@@ -12,15 +12,15 @@ import {
 } from "lucide-react-native";
 import { useState } from "react";
 import { Platform } from "react-native";
-import { pickBackup, shareBackup } from "../backup";
+import { pickBackup, shareBackup } from "../device/backup";
+import { connectPeloton, hasHealthConnect } from "../device/health-connect";
+import { checkForUpdate, restartToUpdate, useUpdateReady, versionNote } from "../device/updates";
 import { endCycle } from "../engine/actions";
 import { activeCycle } from "../engine/query";
 import { sampleData } from "../engine/sample";
 import { type Data, emptyData } from "../engine/types";
-import { canConnect, connectCardio } from "../health";
 import { act, clearUndo, switchProfile, useData, useProfile } from "../store";
 import { Confirm, Notice, Panel, Screen, T, WideButton } from "../ui/core";
-import { checkForUpdate, restart, useUpdateReady, versionNote } from "../updates";
 
 export function Settings({ onBack, onEnded }: { onBack: () => void; onEnded: () => void }) {
 	const d = useData();
@@ -41,7 +41,7 @@ export function Settings({ onBack, onEnded }: { onBack: () => void; onEnded: () 
 	const connect = async () => {
 		setPeloton("Checking…");
 		try {
-			const n = await connectCardio();
+			const n = await connectPeloton();
 			setPeloton(
 				n
 					? `${n} ${n === 1 ? "workout" : "workouts"} from the last 30 days. New ones come in when you open the app.`
@@ -66,7 +66,7 @@ export function Settings({ onBack, onEnded }: { onBack: () => void; onEnded: () 
 			<Panel title="App version" note={versionNote()}>
 				{ready || update ? <T>{ready ? "An update is ready. Your workouts stay as they are." : update}</T> : null}
 				{ready ? (
-					<WideButton icon={RotateCw} label="Restart to update" onPress={() => attempt(restart)} />
+					<WideButton icon={RotateCw} label="Restart to update" onPress={() => attempt(restartToUpdate)} />
 				) : (
 					<WideButton icon={RefreshCw} label="Check for updates" onPress={() => void check()} />
 				)}
@@ -94,7 +94,7 @@ export function Settings({ onBack, onEnded }: { onBack: () => void; onEnded: () 
 					)}
 				</Panel>
 			)}
-			{canConnect && profile === "mine" ? (
+			{hasHealthConnect && profile === "mine" ? (
 				<Panel
 					title="Peloton"
 					note={peloton ?? "Puts your rides, walks and runs in your history. Walks count toward your miles."}

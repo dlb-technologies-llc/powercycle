@@ -42,12 +42,15 @@ Read `README.md` first for the layout and checks. The rules that matter:
 - Look like a training log for experienced lifters: no illustrations, no jargon, no settings for things the app can work out.
 - Navigation is a small switch in `App.tsx`, on purpose. There's no Expo Router.
 - Finding maxes is its own one-round cycle (`findMaxes` in `prime.ts`, `test: true`). The main lift is an open ramp: each finished set offers one more until you name your top set. This is the one place RPE feeds a number, because it's how the max is estimated.
-- Walks (`src/engine/walk.ts`) are separate from the cycle and never change weights. `src/track.ts` feeds them GPS points through an Android foreground service, so "only while using the app" is enough; don't ask for background location.
+- Walks (`src/engine/walk.ts`) are separate from the cycle and never change weights. `src/device/walk-tracking.ts` feeds them GPS points through an Android foreground service, so "only while using the app" is enough; don't ask for background location.
 - Forgetting to finish a walk is normal, so it ends itself: after 30 minutes at under 10 meters a minute, or on driving off. Both ends are trimmed to real walking, 30 meters in a minute (`review` in `walk.ts`). Never trim the middle: people stop to chat.
 - Routes stay on the phone. The map loads street tiles from OpenFreeMap, which is the only thing a walk sends for.
-- Peloton workouts come from Health Connect (`src/health.ts`), read only, Peloton's records only. Show what it shares and leave the rest blank; never estimate a missing distance. A walk also tracked here counts once.
+- Peloton workouts come from Health Connect (`src/device/health-connect.ts`), read only, Peloton's records only. Show what it shares and leave the rest blank; never estimate a missing distance. A walk also tracked here counts once.
 - `react-native-health-connect` stays on 5.x until this app is on React Native 0.89 or later.
 - Never edit a shipped migration in `src/storage/sql.ts`. Add a new one.
+- Code that talks to the phone goes in `src/device`. `walk-tracking.ts` must load with the app, because Android can start it with no screen.
+- A `.web.ts` twin exports the same things as its phone version. List a new pair in `test/web-twins.test.ts`.
+- The `scripts` in `package.json` count toward the native fingerprint, so `ship` refuses if one changes. Edit the files in `scripts/` instead.
 
 ## Expo Services
 

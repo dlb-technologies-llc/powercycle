@@ -1,9 +1,9 @@
 import { SkipForward } from "lucide-react-native";
 import { useState } from "react";
+import { askToNotify } from "./device/notifications";
 import * as a from "./engine/actions";
 import { activeSession, isLight, isTest, nextWorkout, preferredExercise, prefill, usualExtras } from "./engine/query";
 import type { Cycle, Slot } from "./engine/types";
-import { askToNotify } from "./rest-alert";
 import { act, clearUndo, useData } from "./store";
 import type { Action } from "./ui/core";
 import { load } from "./ui/log";
