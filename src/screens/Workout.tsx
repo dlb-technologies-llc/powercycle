@@ -283,6 +283,7 @@ function Lift({ session, set, exercises, onLeave }: Props & { set: SetLog }) {
 				{looking === null && exercise ? (
 					<Panel>
 						<HeatBars
+							onPick={setEditing}
 							height={
 								exercise.kind !== "main" || testing ? 40 : resting ? 72 : Math.max(72, Math.min(200, screen - 690))
 							}
@@ -304,7 +305,6 @@ function Lift({ session, set, exercises, onLeave }: Props & { set: SetLog }) {
 									label: logged
 										? `Set ${s.idx + 1}, ${s.status === "done" ? load(s.weight, s.reps) : "skipped"}. Edit`
 										: `Set ${s.idx + 1}, ${load(s.weight, repsPlan(s))}`,
-									onPress: logged ? () => setEditing(s.id) : undefined,
 								};
 							})}
 						/>

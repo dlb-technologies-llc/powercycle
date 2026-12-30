@@ -5,10 +5,12 @@ import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { Text } from "./Text";
+import { PLACEHOLDER } from "./theme";
 
-const parse = (t: string) => {
-	const n = Number(t.replace(",", "."));
-	return t.trim() !== "" && Number.isFinite(n) && n >= 0 && n < 10_000 ? n : null;
+/** The number typed so far, or null while it isn't one yet. Accepts a decimal comma. */
+const readNumber = (text: string) => {
+	const n = Number(text.replace(",", "."));
+	return text.trim() !== "" && Number.isFinite(n) && n >= 0 && n < 10_000 ? n : null;
 };
 const Nudge = ({ icon, label, onPress }: { icon: LucideIcon; label: string; onPress: () => void }) => (
 	<Pressable
@@ -34,14 +36,14 @@ export function Stepper({ value, onChange, label, step, whole, min = 0 }: Steppe
 	// loses digits on Android, which reselects it on every keystroke.
 	const [draft, setDraft] = useState<string | null>(null);
 	const input = useRef<ComponentRef<typeof TextInput>>(null);
-	const typing = draft !== null;
+	const isTyping = draft !== null;
 	// Android's back button hides the keyboard but leaves the field focused, so the next
 	// tap would add digits to the old number instead of starting fresh.
 	useEffect(() => {
-		if (!typing) return;
-		const sub = Keyboard.addListener("keyboardDidHide", () => input.current?.blur());
-		return () => sub.remove();
-	}, [typing]);
+		if (!isTyping) return;
+		const subscription = Keyboard.addListener("keyboardDidHide", () => input.current?.blur());
+		return () => subscription.remove();
+	}, [isTyping]);
 	const nudge = (by: number) => {
 		setDraft(null);
 		onChange(Math.max(min, Number((value + by).toFixed(2))));
@@ -50,7 +52,7 @@ export function Stepper({ value, onChange, label, step, whole, min = 0 }: Steppe
 		<View
 			className={cn(
 				"bg-background border-input h-12 flex-row overflow-hidden rounded-md border",
-				typing && "border-ring",
+				isTyping && "border-ring",
 			)}
 		>
 			<Nudge icon={Minus} label={`Less ${label}`} onPress={() => nudge(-step)} />
@@ -60,13 +62,13 @@ export function Stepper({ value, onChange, label, step, whole, min = 0 }: Steppe
 				inputMode={whole ? "numeric" : "decimal"}
 				maxFontSizeMultiplier={1.1}
 				placeholder={String(value)}
-				placeholderTextColor="#6f6483"
+				placeholderTextColor={PLACEHOLDER}
 				value={draft ?? String(value)}
 				onFocus={() => setDraft("")}
 				onBlur={() => setDraft(null)}
-				onChangeText={(t) => {
-					setDraft(t);
-					const n = parse(t);
+				onChangeText={(text) => {
+					setDraft(text);
+					const n = readNumber(text);
 					if (n !== null && n >= min) onChange(whole ? Math.round(n) : n);
 				}}
 				className="text-foreground min-w-0 flex-1 p-0 text-center text-[18px] font-semibold tabular-nums outline-none"
@@ -111,7 +113,7 @@ export const TextField = ({
 	label: string;
 	placeholder: string;
 	value: string;
-	onChange: (t: string) => void;
+	onChange: (text: string) => void;
 }) => (
 	<Input
 		aria-label={label}

@@ -1,5 +1,5 @@
 import { ChevronDown, Pencil } from "lucide-react-native";
-import { useState } from "react";
+import { memo, useState } from "react";
 import { Pressable, View } from "react-native";
 import { Icon } from "@/components/ui/icon";
 import { type Exercise, exercisesOf } from "../engine/query";
@@ -18,7 +18,7 @@ const offPlan = (set: SetLog) => {
 	const reps = set.reps < set.planReps || (!set.amrap && set.reps > set.planRepsMax);
 	return weight || reps ? `Plan was ${load(set.kind === "main" ? set.planWeight : set.weight, repsPlan(set))}` : null;
 };
-const SetRow = ({ set, onPick }: { set: SetLog; onPick: (id: string) => void }) => (
+const SetRow = memo(({ set, onPick }: { set: SetLog; onPick: (id: string) => void }) => (
 	<Pressable
 		role="button"
 		aria-label={`Set ${set.idx + 1}, ${set.status === "done" ? load(set.weight, set.reps) : set.status === "skipped" ? "skipped" : "to do"}. Edit`}
@@ -51,7 +51,7 @@ const SetRow = ({ set, onPick }: { set: SetLog; onPick: (id: string) => void }) 
 		)}
 		{set.status === "pending" ? null : <Icon as={Pencil} className="text-muted-foreground size-4" />}
 	</Pressable>
-);
+));
 /** One exercise's results. Skipped sets fold into one line, since there's nothing to read in them. */
 export function ExerciseLog({ exercise, onPick }: { exercise: Exercise; onPick: (id: string) => void }) {
 	const [showSkipped, setShowSkipped] = useState(false);
