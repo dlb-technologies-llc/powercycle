@@ -4,7 +4,7 @@ import { Keyboard, Pressable, TextInput, View } from "react-native";
 import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { T } from "./Text";
+import { Text } from "./Text";
 
 const parse = (t: string) => {
 	const n = Number(t.replace(",", "."));
@@ -79,11 +79,11 @@ export function Stepper({ value, onChange, label, step, whole, min = 0 }: Steppe
 export const NumberRow = ({ title, note, ...props }: StepperProps & { title: string; note?: string }) => (
 	<View className="flex-row items-center gap-4 py-3">
 		<View className="min-w-0 flex-1">
-			<T as="strong">{title}</T>
+			<Text variant="strong">{title}</Text>
 			{note ? (
-				<T as="small" soft>
+				<Text variant="small" soft>
 					{note}
-				</T>
+				</Text>
 			) : null}
 		</View>
 		<View className="w-[160px]">
@@ -95,9 +95,9 @@ export const NumberRow = ({ title, note, ...props }: StepperProps & { title: str
 export const NumberPair = ({ children }: { children: ReactNode }) => <View className="flex-row gap-3">{children}</View>;
 export const NumberField = ({ title, ...props }: StepperProps & { title: string }) => (
 	<View className="min-w-0 flex-1 gap-1.5">
-		<T as="small" soft>
+		<Text variant="small" soft>
 			{title}
-		</T>
+		</Text>
 		<Stepper {...props} />
 	</View>
 );

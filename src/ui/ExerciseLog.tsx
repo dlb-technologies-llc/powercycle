@@ -7,57 +7,57 @@ import type { SetLog } from "../engine/types";
 import { useData } from "../store";
 import { Button } from "./Button";
 import { EditSet } from "./EditSet";
-import { clock, load, repsPlan } from "./format";
+import { load, repsPlan, restTime } from "./format";
 import { List, Row } from "./layout";
 import { Panel, Tag } from "./Panel";
-import { T } from "./Text";
+import { Text } from "./Text";
 
 /** The plan, but only when it says something the result doesn't. */
-const offPlan = (s: SetLog) => {
-	const weight = s.kind === "main" && s.weight !== s.planWeight;
-	const reps = s.reps < s.planReps || (!s.amrap && s.reps > s.planRepsMax);
-	return weight || reps ? `Plan was ${load(s.kind === "main" ? s.planWeight : s.weight, repsPlan(s))}` : null;
+const offPlan = (set: SetLog) => {
+	const weight = set.kind === "main" && set.weight !== set.planWeight;
+	const reps = set.reps < set.planReps || (!set.amrap && set.reps > set.planRepsMax);
+	return weight || reps ? `Plan was ${load(set.kind === "main" ? set.planWeight : set.weight, repsPlan(set))}` : null;
 };
-const SetRow = ({ s, onPick }: { s: SetLog; onPick: (id: string) => void }) => (
+const SetRow = ({ set, onPick }: { set: SetLog; onPick: (id: string) => void }) => (
 	<Pressable
 		role="button"
-		aria-label={`Set ${s.idx + 1}, ${s.status === "done" ? load(s.weight, s.reps) : s.status === "skipped" ? "skipped" : "to do"}. Edit`}
-		disabled={s.status === "pending"}
-		onPress={() => onPick(s.id)}
+		aria-label={`Set ${set.idx + 1}, ${set.status === "done" ? load(set.weight, set.reps) : set.status === "skipped" ? "skipped" : "to do"}. Edit`}
+		disabled={set.status === "pending"}
+		onPress={() => onPick(set.id)}
 		className="min-h-12 flex-row items-center gap-3 py-1.5 active:opacity-60"
 	>
-		<T soft className="w-5">
-			{s.idx + 1}
-		</T>
+		<Text soft className="w-5">
+			{set.idx + 1}
+		</Text>
 		<View className="min-w-0 flex-1">
-			<T as="strong" soft={s.status !== "done"}>
-				{s.status === "done" ? load(s.weight, s.reps) : s.status === "skipped" ? "Skipped" : "To do"}
-			</T>
-			{s.status === "done" && offPlan(s) ? (
-				<T as="small" soft>
-					{offPlan(s)}
-				</T>
+			<Text variant="strong" soft={set.status !== "done"}>
+				{set.status === "done" ? load(set.weight, set.reps) : set.status === "skipped" ? "Skipped" : "To do"}
+			</Text>
+			{set.status === "done" && offPlan(set) ? (
+				<Text variant="small" soft>
+					{offPlan(set)}
+				</Text>
 			) : null}
 		</View>
-		{s.rpe === null ? null : (
-			<T as="small" soft>
-				{`RPE ${s.rpe}`}
-			</T>
+		{set.rpe === null ? null : (
+			<Text variant="small" soft>
+				{`RPE ${set.rpe}`}
+			</Text>
 		)}
-		{s.restedSec === null ? null : (
-			<T as="small" soft>
-				{`${clock(s.restedSec)} rest`}
-			</T>
+		{set.restedSec === null ? null : (
+			<Text variant="small" soft>
+				{`${restTime(set.restedSec)} rest`}
+			</Text>
 		)}
-		{s.status === "pending" ? null : <Icon as={Pencil} className="text-muted-foreground size-4" />}
+		{set.status === "pending" ? null : <Icon as={Pencil} className="text-muted-foreground size-4" />}
 	</Pressable>
 );
 /** One exercise's results. Skipped sets fold into one line, since there's nothing to read in them. */
 export function ExerciseLog({ exercise, onPick }: { exercise: Exercise; onPick: (id: string) => void }) {
-	const [all, setAll] = useState(false);
+	const [showSkipped, setShowSkipped] = useState(false);
 	const done = exercise.sets.filter((s) => s.status === "done");
 	const skipped = exercise.sets.filter((s) => s.status === "skipped").length;
-	const rows = all ? exercise.sets : exercise.sets.filter((s) => s.status !== "skipped");
+	const rows = showSkipped ? exercise.sets : exercise.sets.filter((s) => s.status !== "skipped");
 	return (
 		<Panel
 			title={exercise.name}
@@ -74,13 +74,19 @@ export function ExerciseLog({ exercise, onPick }: { exercise: Exercise; onPick: 
 			{rows.length ? (
 				<List>
 					{rows.map((s) => (
-						<SetRow key={s.id} s={s} onPick={onPick} />
+						<SetRow key={s.id} set={s} onPick={onPick} />
 					))}
 				</List>
 			) : null}
-			{skipped && !all ? (
+			{skipped && !showSkipped ? (
 				<Row>
-					<Button hug kind="quiet" icon={ChevronDown} label={`Show ${skipped} skipped`} onPress={() => setAll(true)} />
+					<Button
+						compact
+						variant="quiet"
+						icon={ChevronDown}
+						label={`Show ${skipped} skipped`}
+						onPress={() => setShowSkipped(true)}
+					/>
 				</Row>
 			) : null}
 		</Panel>
@@ -88,12 +94,12 @@ export function ExerciseLog({ exercise, onPick }: { exercise: Exercise; onPick: 
 }
 /** Every exercise of a workout. Tap a set to fix it. */
 export function SessionLog({ sessionId }: { sessionId: string }) {
-	const d = useData();
+	const data = useData();
 	const [editing, setEditing] = useState<string | null>(null);
 	return (
 		<>
-			{exercisesOf(d, sessionId).map((e) => (
-				<ExerciseLog key={e.ex} exercise={e} onPick={setEditing} />
+			{exercisesOf(data, sessionId).map((exercise) => (
+				<ExerciseLog key={exercise.ex} exercise={exercise} onPick={setEditing} />
 			))}
 			{editing ? <EditSet id={editing} onClose={() => setEditing(null)} /> : null}
 		</>

@@ -3,7 +3,7 @@ import { type ReactNode, useEffect } from "react";
 import { Pressable, View } from "react-native";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
 import { cn } from "@/lib/utils";
-import { T } from "./Text";
+import { Text } from "./Text";
 import { heat } from "./theme";
 
 export interface Bar {
@@ -21,13 +21,13 @@ const RAMP = Array.from({ length: 12 }, (_, i) => heat(1 - (i / 11) * (1 - FLOOR
 const EASE = { duration: 420, easing: Easing.out(Easing.cubic) };
 
 /** Grows to its height, and lights up once the set is done. */
-function Column({ h, lit, delay, children }: { h: number; lit: number; delay: number; children: ReactNode }) {
+function Column({ to, lit, delay, children }: { to: number; lit: number; delay: number; children: ReactNode }) {
 	const height = useSharedValue(0);
 	const opacity = useSharedValue(lit);
 	useEffect(() => {
-		height.set(withDelay(delay, withTiming(h, EASE)));
+		height.set(withDelay(delay, withTiming(to, EASE)));
 		opacity.set(withTiming(lit, EASE));
-	}, [h, lit, delay, height, opacity]);
+	}, [to, lit, delay, height, opacity]);
 	const style = useAnimatedStyle(() => ({ height: height.get(), opacity: opacity.get() }));
 	return (
 		<Animated.View
@@ -38,11 +38,11 @@ function Column({ h, lit, delay, children }: { h: number; lit: number; delay: nu
 	);
 }
 /** The session as heat: a bar's height and color both show how close the set is to your max. */
-export const HeatBars = ({ bars, tall }: { bars: Bar[]; tall: number }) => (
+export const HeatBars = ({ bars, height }: { bars: Bar[]; height: number }) => (
 	<View className="flex-row gap-1.5">
 		{bars.map((b, i) => {
-			const h = b.pct === undefined ? tall : Math.max(8, ((b.pct - FLOOR) / (1 - FLOOR)) * tall);
-			const quiet = b.state === "todo" || b.state === "skipped";
+			const barHeight = b.pct === undefined ? height : Math.max(8, ((b.pct - FLOOR) / (1 - FLOOR)) * height);
+			const isQuiet = b.state === "todo" || b.state === "skipped";
 			return (
 				<Pressable
 					key={b.id}
@@ -52,21 +52,21 @@ export const HeatBars = ({ bars, tall }: { bars: Bar[]; tall: number }) => (
 					onPress={b.onPress}
 					className="min-w-0 flex-1 active:opacity-60"
 				>
-					<View style={{ height: tall, justifyContent: "flex-end" }}>
-						<Column h={h} lit={quiet ? 0.32 : 1} delay={i * 35}>
+					<View style={{ height: height, justifyContent: "flex-end" }}>
+						<Column to={barHeight} lit={isQuiet ? 0.32 : 1} delay={i * 35}>
 							{/* Every bar is a window onto the same scale, so equal heights always match in color. */}
 							{b.pct === undefined || b.state === "skipped" ? null : (
-								<LinearGradient colors={RAMP} style={{ height: tall }} />
+								<LinearGradient colors={RAMP} style={{ height: height }} />
 							)}
 						</Column>
 					</View>
 					<View className={cn("my-1.5 h-[3px] rounded-full", b.state === "now" && "bg-primary")} />
-					<T as="strong" center lines={1} soft={quiet} className="font-semibold">
+					<Text variant="strong" center lines={1} soft={isQuiet} className="font-semibold">
 						{b.weight || "BW"}
-					</T>
-					<T as="small" center soft lines={1}>
+					</Text>
+					<Text variant="small" center soft lines={1}>
 						{b.state === "skipped" ? "Skip" : `× ${b.reps}`}
-					</T>
+					</Text>
 				</Pressable>
 			);
 		})}

@@ -6,13 +6,13 @@ import { isTest, maxFrom, setsOf, topSet } from "../engine/query";
 import type { Cardio, Data, Session, Walk } from "../engine/types";
 import { clock, deleteWalk, distance, metersIn, walkMs, walkUnit } from "../engine/walk";
 import { act, clearUndo, useData } from "../store";
-import { Confirm, WideButton } from "../ui/Button";
+import { ConfirmButton, WideButton } from "../ui/Button";
 import { SessionLog } from "../ui/ExerciseLog";
 import { HeatStrip } from "../ui/HeatBars";
 import { Fill, Row } from "../ui/layout";
 import { Expander, Stats } from "../ui/Panel";
 import { Screen } from "../ui/Screen";
-import { T } from "../ui/Text";
+import { Text } from "../ui/Text";
 import { WalkLog } from "../ui/WalkLog";
 
 const describe = (d: Data, s: Session) => {
@@ -44,25 +44,25 @@ function WalkEntry({ walk, open, onPress }: { walk: Walk; open: boolean; onPress
 		<Expander
 			open={open}
 			onPress={onPress}
-			head={
+			header={
 				<Fill>
 					<Row>
-						<T as="strong">Walk</T>
-						<T as="small" soft>
+						<Text variant="strong">Walk</Text>
+						<Text variant="small" soft>
 							{day(walk.startedAt)}
-						</T>
+						</Text>
 					</Row>
-					<T as="small" soft lines={1}>
+					<Text variant="small" soft lines={1}>
 						{`${distance(walk)} ${walk.unit} in ${clock(walkMs(walk, 0))}`}
-					</T>
+					</Text>
 				</Fill>
 			}
 		>
 			<WalkLog walk={walk} />
-			<Confirm
+			<ConfirmButton
 				icon={Trash2}
 				label="Delete walk"
-				sure="Tap again to delete it for good"
+				confirmLabel="Tap again to delete it for good"
 				onPress={() => act((x) => deleteWalk(x, walk.id))}
 			/>
 		</Expander>
@@ -77,21 +77,21 @@ function CardioEntry({ entry: x, open, onPress }: { entry: Cardio; open: boolean
 		<Expander
 			open={open}
 			onPress={onPress}
-			head={
+			header={
 				<Fill>
 					<Row>
-						<T as="strong">{CARDIO_NAME[x.kind]}</T>
-						<T as="small" soft>
+						<Text variant="strong">{CARDIO_NAME[x.kind]}</Text>
+						<Text variant="small" soft>
 							{day(x.startedAt)}
-						</T>
+						</Text>
 					</Row>
-					<T as="small" soft lines={1}>
+					<Text variant="small" soft lines={1}>
 						{`Peloton, ${far ? `${far} ${unit} in ` : ""}${time}`}
-					</T>
+					</Text>
 				</Fill>
 			}
 		>
-			{x.title ? <T>{x.title}</T> : null}
+			{x.title ? <Text>{x.title}</Text> : null}
 			<Stats
 				items={[
 					{ label: "Time", value: time },
@@ -100,10 +100,10 @@ function CardioEntry({ entry: x, open, onPress }: { entry: Cardio; open: boolean
 					...(x.heartRate ? [{ label: "Avg bpm", value: String(x.heartRate) }] : []),
 				]}
 			/>
-			<Confirm
+			<ConfirmButton
 				icon={Trash2}
 				label="Remove from history"
-				sure="Tap again to remove it"
+				confirmLabel="Tap again to remove it"
 				onPress={() => act((d, now) => hideCardio(d, x.id, now))}
 			/>
 		</Expander>
@@ -121,7 +121,7 @@ export function History({ onBack }: { onBack: () => void }) {
 	].sort((x, y) => y.startedAt - x.startedAt);
 	return (
 		<Screen title="History" back={{ icon: ArrowLeft, label: "Back", onPress: onBack }}>
-			{past.length ? null : <T>Finished workouts and walks show up here. Tap any set to fix it.</T>}
+			{past.length ? null : <Text>Finished workouts and walks show up here. Tap any set to fix it.</Text>}
 			{past.slice(0, limit).map((s) => {
 				if ("kind" in s)
 					return (
@@ -143,28 +143,28 @@ export function History({ onBack }: { onBack: () => void }) {
 						key={s.id}
 						open={isOpen}
 						onPress={() => setOpen(isOpen ? null : s.id)}
-						head={
+						header={
 							<Row gap="m">
 								<HeatStrip pcts={pcts} />
 								<Fill>
 									<Row>
-										<T as="strong">{title}</T>
-										<T as="small" soft>
+										<Text variant="strong">{title}</Text>
+										<Text variant="small" soft>
 											{date}
-										</T>
+										</Text>
 									</Row>
-									<T as="small" soft lines={1}>
+									<Text variant="small" soft lines={1}>
 										{detail}
-									</T>
+									</Text>
 								</Fill>
 							</Row>
 						}
 					>
 						<SessionLog sessionId={s.id} />
-						<Confirm
+						<ConfirmButton
 							icon={Trash2}
 							label="Delete workout"
-							sure="Tap again to delete it for good"
+							confirmLabel="Tap again to delete it for good"
 							onPress={() => {
 								act((x) => deleteSession(x, s.id));
 								clearUndo();

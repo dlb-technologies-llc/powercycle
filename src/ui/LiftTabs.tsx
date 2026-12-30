@@ -1,6 +1,6 @@
 import { ScrollView, View } from "react-native";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Text } from "@/components/ui/text";
+import { Text as BaseText } from "@/components/ui/text";
 import type { Exercise } from "../engine/query";
 
 /** Switch between today's exercises without losing your place. */
@@ -24,10 +24,10 @@ export const LiftTabs = ({
 				<TabsList className="mr-0 h-11 w-full">
 					{exercises.map((e) => (
 						<TabsTrigger key={e.ex} value={String(e.ex)} aria-label={e.name} className="h-full grow px-3">
-							<Text>{e.name}</Text>
-							<Text className="text-muted-foreground text-xs tabular-nums">
+							<BaseText>{e.name}</BaseText>
+							<BaseText className="text-muted-foreground text-xs tabular-nums">
 								{`${e.sets.filter((s) => s.status !== "pending").length}${e.open ? "" : `/${e.sets.length}`}`}
-							</Text>
+							</BaseText>
 						</TabsTrigger>
 					))}
 				</TabsList>

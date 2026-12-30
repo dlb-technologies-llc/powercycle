@@ -19,11 +19,11 @@ import { sampleData } from "../engine/sample";
 import { type Data, emptyData } from "../engine/types";
 import { canConnect, connectCardio } from "../health";
 import { act, clearUndo, switchProfile, useData, useProfile } from "../store";
-import { Confirm, WideButton } from "../ui/Button";
+import { ConfirmButton, WideButton } from "../ui/Button";
 import { Notice } from "../ui/messages";
 import { Panel } from "../ui/Panel";
 import { Screen } from "../ui/Screen";
-import { T } from "../ui/Text";
+import { Text } from "../ui/Text";
 import { checkForUpdate, restart, useUpdateReady, versionNote } from "../updates";
 
 export function Settings({ onBack, onEnded }: { onBack: () => void; onEnded: () => void }) {
@@ -68,7 +68,7 @@ export function Settings({ onBack, onEnded }: { onBack: () => void; onEnded: () 
 		<Screen title="Settings" back={{ icon: ArrowLeft, label: "Back", onPress: onBack }}>
 			{message ? <Notice>{message}</Notice> : null}
 			<Panel title="App version" note={versionNote()}>
-				{ready || update ? <T>{ready ? "An update is ready. Your workouts stay as they are." : update}</T> : null}
+				{ready || update ? <Text>{ready ? "An update is ready. Your workouts stay as they are." : update}</Text> : null}
 				{ready ? (
 					<WideButton icon={RotateCw} label="Restart to update" onPress={() => attempt(restart)} />
 				) : (
@@ -79,9 +79,9 @@ export function Settings({ onBack, onEnded }: { onBack: () => void; onEnded: () 
 				<Panel title="Backup" note="Your training lives only on this phone. Save a copy somewhere else now and then.">
 					<WideButton icon={Upload} label="Save a backup" onPress={() => attempt(() => shareBackup(d))} />
 					{incoming ? (
-						<Confirm
+						<ConfirmButton
 							label={`Replace everything with ${Object.keys(incoming.sessions).length} workouts`}
-							sure="Tap again to replace what's on this phone"
+							confirmLabel="Tap again to replace what's on this phone"
 							onPress={() => {
 								if (replace(incoming)) {
 									setIncoming(null);
@@ -112,10 +112,10 @@ export function Settings({ onBack, onEnded }: { onBack: () => void; onEnded: () 
 				</Panel>
 			) : (
 				<Panel title="Sample data" note="Puts the test profile back to how it started.">
-					<Confirm
+					<ConfirmButton
 						icon={RotateCcw}
 						label="Reset the test profile"
-						sure="Tap again to reset it"
+						confirmLabel="Tap again to reset it"
 						onPress={() => {
 							if (replace(sampleData(Date.now()))) onBack();
 						}}
@@ -124,10 +124,10 @@ export function Settings({ onBack, onEnded }: { onBack: () => void; onEnded: () 
 			)}
 			{activeCycle(d) ? (
 				<Panel title="Cycle" note="Ends this cycle and works out new maxes from what you've done so far.">
-					<Confirm
+					<ConfirmButton
 						icon={FlagTriangleRight}
 						label="End this cycle early"
-						sure="Tap again to end it"
+						confirmLabel="Tap again to end it"
 						onPress={() => {
 							if (act(endCycle)) {
 								clearUndo();
@@ -141,10 +141,10 @@ export function Settings({ onBack, onEnded }: { onBack: () => void; onEnded: () 
 				title="Start over"
 				note={profile === "mine" ? "Deletes all your training." : "Empties the test profile only."}
 			>
-				<Confirm
+				<ConfirmButton
 					icon={Trash2}
 					label="Delete everything"
-					sure="Tap again to delete it all for good"
+					confirmLabel="Tap again to delete it all for good"
 					onPress={() => {
 						if (replace(emptyData())) onBack();
 					}}

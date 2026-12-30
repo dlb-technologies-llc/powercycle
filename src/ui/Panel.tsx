@@ -4,9 +4,9 @@ import { Pressable, View } from "react-native";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Icon } from "@/components/ui/icon";
-import { Text } from "@/components/ui/text";
+import { Text as BaseText } from "@/components/ui/text";
 import { cn } from "@/lib/utils";
-import { T } from "./Text";
+import { Text } from "./Text";
 import { heat, onHeat } from "./theme";
 
 /** The block everything sits in: a title, a note, something on the right, then the content. */
@@ -25,11 +25,11 @@ export const Panel = ({
 		{title ? (
 			<View className="flex-row items-start justify-between gap-3">
 				<View className="min-w-0 flex-1 gap-0.5">
-					<T as="heading">{title}</T>
+					<Text variant="heading">{title}</Text>
 					{note ? (
-						<T as="small" soft>
+						<Text variant="small" soft>
 							{note}
-						</T>
+						</Text>
 					) : null}
 				</View>
 				{side}
@@ -41,12 +41,12 @@ export const Panel = ({
 
 /** A card you can open. */
 export const Expander = ({
-	head,
+	header,
 	open,
 	onPress,
 	children,
 }: {
-	head: ReactNode;
+	header: ReactNode;
 	open: boolean;
 	onPress: () => void;
 	children?: ReactNode;
@@ -58,27 +58,27 @@ export const Expander = ({
 			onPress={onPress}
 			className="active:bg-muted flex-row items-center gap-3 rounded-xl p-4"
 		>
-			<View className="min-w-0 flex-1">{head}</View>
+			<View className="min-w-0 flex-1">{header}</View>
 			<Icon as={ChevronRight} className={cn("text-muted-foreground size-5", open && "rotate-90")} />
 		</Pressable>
 		{open ? <View className="gap-6 px-4 pb-4">{children}</View> : null}
 	</Card>
 );
 
-/** Key numbers side by side. `inside` drops the box, for use in a panel. */
-export const Stats = ({ items, inside }: { items: { label: string; value: string }[]; inside?: boolean }) => (
-	<Card className={cn("flex-row gap-0 py-4", inside && "border-0 py-0")}>
-		{items.map((x, i) => (
+/** Key numbers side by side. `unboxed` drops the frame, for use in a panel. */
+export const Stats = ({ items, unboxed }: { items: { label: string; value: string }[]; unboxed?: boolean }) => (
+	<Card className={cn("flex-row gap-0 py-4", unboxed && "border-0 py-0")}>
+		{items.map((item, i) => (
 			<View
-				key={x.label}
-				className={cn("min-w-0 flex-1 gap-0.5 px-4", i > 0 && "border-border border-l", inside && !i && "pl-0")}
+				key={item.label}
+				className={cn("min-w-0 flex-1 gap-0.5 px-4", i > 0 && "border-border border-l", unboxed && !i && "pl-0")}
 			>
-				<T as="load" lines={1}>
-					{x.value}
-				</T>
-				<T as="small" soft lines={1}>
-					{x.label}
-				</T>
+				<Text variant="number" lines={1}>
+					{item.value}
+				</Text>
+				<Text variant="small" soft lines={1}>
+					{item.label}
+				</Text>
 			</View>
 		))}
 	</Card>
@@ -91,8 +91,8 @@ export const Tag = ({ children, pct }: { children: string; pct?: number }) => (
 		className="px-2.5 py-1"
 		style={pct === undefined ? undefined : { backgroundColor: heat(pct) }}
 	>
-		<Text className="tabular-nums" style={pct === undefined ? undefined : { color: onHeat(pct) }}>
+		<BaseText className="tabular-nums" style={pct === undefined ? undefined : { color: onHeat(pct) }}>
 			{children}
-		</Text>
+		</BaseText>
 	</Badge>
 );

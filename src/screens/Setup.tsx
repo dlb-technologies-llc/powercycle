@@ -88,8 +88,8 @@ export function Setup({ onDone, onBack }: { onDone: () => void; onBack: () => vo
 			others={prev ? [] : [{ label: "Look around with sample data", onPress: sample }]}
 		>
 			<Row>
-				<Button label="Pounds" kind={unit === "lb" ? "selected" : "control"} onPress={() => pick("lb")} />
-				<Button label="Kilos" kind={unit === "kg" ? "selected" : "control"} onPress={() => pick("kg")} />
+				<Button label="Pounds" variant={unit === "lb" ? "selected" : "control"} onPress={() => pick("lb")} />
+				<Button label="Kilos" variant={unit === "kg" ? "selected" : "control"} onPress={() => pick("kg")} />
 			</Row>
 			<Panel>
 				<List>

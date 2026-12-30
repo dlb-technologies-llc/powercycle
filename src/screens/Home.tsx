@@ -11,14 +11,14 @@ import { act, useData } from "../store";
 import { readyToWalk } from "../track";
 import { WideButton } from "../ui/Button";
 import { CycleTable } from "../ui/CycleTable";
-import { Choice } from "../ui/choices";
+import { ChoiceRow } from "../ui/choices";
 import { load } from "../ui/format";
 import { HeatBars } from "../ui/HeatBars";
 import { Fill, List, Row } from "../ui/layout";
 import { Notice } from "../ui/messages";
 import { Panel, Stats, Tag } from "../ui/Panel";
 import { type Action, Screen } from "../ui/Screen";
-import { T } from "../ui/Text";
+import { Text } from "../ui/Text";
 
 export type Go = (to: "workout" | "exercises" | "walk" | "history" | "settings" | "setup") => void;
 const WEEK = 7 * 86_400_000;
@@ -112,11 +112,11 @@ function Next({ cycle, plan, onChange }: { cycle: Cycle; plan: Plan; onChange: (
 							const top = topSet(d, cycle, x.lift);
 							const passed = workoutState(d, cycle, at.round, i) === "passed";
 							return (
-								<Choice
+								<ChoiceRow
 									key={x.lift}
 									label={x.name}
 									detail={top ? `Max ${maxFrom(top)} ${top.unit}` : passed ? "Skipped" : "To do"}
-									on={at.day === i}
+									selected={at.day === i}
 									onPress={() => (live ? undefined : plan.choose({ round: at.round, day: i }))}
 								/>
 							);
@@ -124,7 +124,7 @@ function Next({ cycle, plan, onChange }: { cycle: Cycle; plan: Plan; onChange: (
 					</List>
 				) : (
 					<HeatBars
-						tall={120}
+						height={120}
 						bars={round.sets.map((s, i) => {
 							const weight = Math.max(d.settings.bar, percentOf(max, s.pct, cycle.unit));
 							const reps = `${s.reps}${s.amrap ? "+" : ""}`;
@@ -139,9 +139,9 @@ function Next({ cycle, plan, onChange }: { cycle: Cycle; plan: Plan; onChange: (
 					{after.map(({ slot, name }) => (
 						<Row key={slot.key}>
 							<Fill>
-								<T lines={1}>{name}</T>
+								<Text lines={1}>{name}</Text>
 							</Fill>
-							<T as="strong">{today(slot, name)}</T>
+							<Text variant="strong">{today(slot, name)}</Text>
 						</Row>
 					))}
 					<WideButton icon={SlidersHorizontal} label="Change exercises" onPress={onChange} />
@@ -163,7 +163,7 @@ function Week() {
 	return (
 		<Panel title="Last 7 days">
 			<Stats
-				inside
+				unboxed
 				items={[
 					{ label: "Lifting", value: String(lifted) },
 					{ label: `${unit === "mi" ? "Miles" : "Km"} walked`, value: (meters / metersIn(unit)).toFixed(1) },
@@ -183,7 +183,7 @@ function CyclePanel({ cycle, plan }: { cycle: Cycle; plan: Plan | null }) {
 		>
 			<CycleTable
 				cycle={cycle}
-				top={(r, x) => {
+				topSet={(r, x) => {
 					const lift = cycle.program.days[x]?.lift;
 					const pct = Math.max(0, ...(cycle.program.rounds[r]?.sets.map((s) => s.pct) ?? []));
 					return {
@@ -191,8 +191,8 @@ function CyclePanel({ cycle, plan }: { cycle: Cycle; plan: Plan | null }) {
 						weight: lift ? Math.max(d.settings.bar, percentOf(cycle.maxes[lift], pct, cycle.unit)) : 0,
 					};
 				}}
-				state={(r, x) => workoutState(d, cycle, r, x)}
-				at={plan?.at ?? null}
+				stateOf={(r, x) => workoutState(d, cycle, r, x)}
+				current={plan?.at ?? null}
 				disabled={!plan || plan.live}
 				onPick={(spot) => plan?.choose(spot)}
 			/>

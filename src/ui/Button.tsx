@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { Button as BaseButton } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
-import { Text } from "@/components/ui/text";
+import { Text as BaseText } from "@/components/ui/text";
 import { cn } from "@/lib/utils";
 import { heat, onHeat } from "./theme";
 
@@ -12,44 +12,53 @@ export type ButtonProps = {
 	onPress: () => void;
 	icon?: LucideIcon;
 	/** What a screen reader says, when the label alone isn't enough. */
-	hint?: string;
+	spokenLabel?: string;
 	/** Colors the button by how heavy the set is, as a share of max. */
 	pct?: number;
-	kind?: "action" | "control" | "selected" | "danger" | "quiet";
-	/** Hug the label instead of filling the row. */
-	hug?: boolean;
+	variant?: "action" | "control" | "selected" | "danger" | "quiet";
+	/** Only as wide as its label, instead of filling the row. */
+	compact?: boolean;
 	disabled?: boolean;
 };
-const VARIANT = {
+const BASE_VARIANT = {
 	action: "default",
 	selected: "default",
 	control: "outline",
 	danger: "outline",
 	quiet: "ghost",
 } as const;
-export function Button({ label, onPress, icon, hint, kind = "control", hug, pct, disabled }: ButtonProps) {
-	const print = pct === undefined ? undefined : { color: onHeat(pct) };
+export function Button({
+	label,
+	onPress,
+	icon,
+	spokenLabel,
+	variant = "control",
+	compact,
+	pct,
+	disabled,
+}: ButtonProps) {
+	const textStyle = pct === undefined ? undefined : { color: onHeat(pct) };
 	return (
 		<BaseButton
-			variant={VARIANT[kind]}
-			size={kind === "action" ? "lg" : hug ? "sm" : "default"}
-			aria-label={hint ?? label}
-			aria-pressed={kind === "selected" ? true : undefined}
+			variant={BASE_VARIANT[variant]}
+			size={variant === "action" ? "lg" : compact ? "sm" : "default"}
+			aria-label={spokenLabel ?? label}
+			aria-pressed={variant === "selected" ? true : undefined}
 			disabled={disabled}
 			onPress={onPress}
-			className={cn("active:scale-[0.98]", !hug && "min-w-0 flex-1 px-2")}
+			className={cn("active:scale-[0.98]", !compact && "min-w-0 flex-1 px-2")}
 			style={pct === undefined ? undefined : { backgroundColor: heat(pct) }}
 		>
 			{icon ? (
-				<Icon as={icon} className={cn("size-[18px]", kind === "danger" && "text-destructive")} {...print} />
+				<Icon as={icon} className={cn("size-[18px]", variant === "danger" && "text-destructive")} {...textStyle} />
 			) : null}
-			<Text
+			<BaseText
 				numberOfLines={1}
-				className={cn(kind === "action" && "text-[17px] font-semibold", kind === "danger" && "text-destructive")}
-				style={print}
+				className={cn(variant === "action" && "text-[17px] font-semibold", variant === "danger" && "text-destructive")}
+				style={textStyle}
 			>
 				{label}
-			</Text>
+			</BaseText>
 		</BaseButton>
 	);
 }
@@ -59,35 +68,41 @@ export const WideButton = (props: ButtonProps) => (
 		<Button {...props} />
 	</View>
 );
-export const IconButton = ({ icon, label, onPress }: { icon: LucideIcon; label: string; onPress: () => void }) => (
+export interface IconButtonProps {
+	icon: LucideIcon;
+	label: string;
+	onPress: () => void;
+}
+export const IconButton = ({ icon, label, onPress }: IconButtonProps) => (
 	<BaseButton variant="ghost" size="icon" aria-label={label} onPress={onPress}>
 		<Icon as={icon} className="text-muted-foreground size-[22px]" />
 	</BaseButton>
 );
 /** Destructive buttons ask once, in place. */
-export function Confirm({
+export function ConfirmButton({
 	label,
-	sure,
+	confirmLabel,
 	icon,
 	onPress,
 }: {
 	label: string;
-	sure: string;
+	/** Shown after the first tap. */
+	confirmLabel: string;
 	icon?: LucideIcon;
 	onPress: () => void;
 }) {
-	const [asked, setAsked] = useState(false);
+	const [isAsking, setIsAsking] = useState(false);
 	useEffect(() => {
-		if (!asked) return;
-		const t = setTimeout(() => setAsked(false), 4000);
-		return () => clearTimeout(t);
-	}, [asked]);
+		if (!isAsking) return;
+		const timer = setTimeout(() => setIsAsking(false), 4000);
+		return () => clearTimeout(timer);
+	}, [isAsking]);
 	return (
 		<WideButton
-			kind="danger"
+			variant="danger"
 			icon={icon}
-			label={asked ? sure : label}
-			onPress={() => (asked ? onPress() : setAsked(true))}
+			label={isAsking ? confirmLabel : label}
+			onPress={() => (isAsking ? onPress() : setIsAsking(true))}
 		/>
 	);
 }

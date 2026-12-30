@@ -2,7 +2,7 @@ import { ArrowLeft, Play } from "lucide-react-native";
 import { preferredExercise } from "../engine/query";
 import type { Plan } from "../plan";
 import { useData } from "../store";
-import { Choice } from "../ui/choices";
+import { ChoiceRow } from "../ui/choices";
 import { List } from "../ui/layout";
 import { Panel } from "../ui/Panel";
 import { Screen } from "../ui/Screen";
@@ -25,11 +25,11 @@ export function Exercises({ plan, onStart, onBack }: { plan: Plan; onStart: () =
 			>
 				<List>
 					{names.map((name) => (
-						<Choice
+						<ChoiceRow
 							key={name}
 							label={name}
 							detail={today(day.secondary, name)}
-							on={name === second}
+							selected={name === second}
 							onPress={() => plan.setSecond(name)}
 						/>
 					))}
@@ -41,12 +41,12 @@ export function Exercises({ plan, onStart, onBack }: { plan: Plan; onStart: () =
 						const on = extras.includes(x.key);
 						const name = preferredExercise(d, x);
 						return (
-							<Choice
+							<ChoiceRow
 								key={x.key}
-								many
+								multiple
 								label={name}
 								detail={today(x, name)}
-								on={on}
+								selected={on}
 								onPress={() => plan.setExtras(on ? extras.filter((k) => k !== x.key) : [...extras, x.key])}
 							/>
 						);
