@@ -9,7 +9,7 @@ import { estimateMax, roundTo, weightStep } from "./weights";
 /** The RPE a top set should feel like: [easiest, hardest]. */
 export const TOP_SET_RPE: [number, number] = [8, 9];
 /** Estimates are unreliable above this many reps, so those sets don't count. */
-const MOST_REPS = 10;
+export const MOST_REPS = 10;
 
 /** A main lift set in a workout that's finding your max. */
 export const isRampSet = (d: Data, set: SetLog) => {
@@ -35,9 +35,10 @@ export function nextRampSet(d: Data, last: SetLog) {
 	};
 }
 
-/** The max a ramp set points to, counting the reps you had left. With no RPE, it assumes you had none. */
-export const maxFromSet = (set: SetLog) =>
-	roundTo(estimateMax(set.weight, set.reps + (set.rpe === null ? 0 : Math.floor(10 - set.rpe))), weightStep(set.unit));
+/** The reps you did and the ones you had left. With no RPE, it assumes you had none. */
+export const possibleReps = (set: SetLog) => set.reps + (set.rpe === null ? 0 : Math.floor(10 - set.rpe));
+/** The max a hard set points to. */
+export const maxFromSet = (set: SetLog) => roundTo(estimateMax(set.weight, possibleReps(set)), weightStep(set.unit));
 
 /** Finished sets from this lift's workouts in a cycle, with few enough reps to estimate a max from. */
 const setsToEstimateFrom = (d: Data, cycle: Cycle, lift: Lift) =>
