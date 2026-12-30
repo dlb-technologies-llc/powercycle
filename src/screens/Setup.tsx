@@ -9,17 +9,12 @@ import { convertWeight, weightStep } from "../engine/weights";
 import { findMaxes, prime } from "../programs/prime";
 import { act, clearUndo, getData, switchProfile, useProfile } from "../store";
 import { Button, WideButton } from "../ui/Button";
+import { LIFT_NAME } from "../ui/format";
 import { NumberRow } from "../ui/inputs";
 import { List, Row } from "../ui/layout";
 import { Panel } from "../ui/Panel";
 import { Screen } from "../ui/Screen";
 
-const NAME: Record<Lift, string> = {
-	squat: "Squat",
-	bench: "Bench press",
-	deadlift: "Deadlift",
-	press: "Overhead press",
-};
 const START: Record<Unit, Maxes> = {
 	lb: { squat: 225, bench: 155, deadlift: 275, press: 95 },
 	kg: { squat: 100, bench: 70, deadlift: 125, press: 42.5 },
@@ -97,9 +92,9 @@ export function Setup({ onDone, onBack }: { onDone: () => void; onBack: () => vo
 					{LIFTS.map((l) => (
 						<NumberRow
 							key={l}
-							title={NAME[l]}
+							title={LIFT_NAME[l]}
 							note={why(l) ?? undefined}
-							label={`${NAME[l]} max`}
+							label={`${LIFT_NAME[l]} max`}
 							value={maxes[l]}
 							step={weightStep(unit)}
 							onChange={(max) => setMaxes((x) => ({ ...x, [l]: max }))}

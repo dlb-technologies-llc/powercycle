@@ -59,30 +59,48 @@ export const Expander = ({
 			className="active:bg-muted flex-row items-center gap-3 rounded-xl p-4"
 		>
 			<View className="min-w-0 flex-1">{header}</View>
-			<Icon as={ChevronRight} className={cn("text-muted-foreground size-5", open && "rotate-90")} />
+			{/* Icons take only a size and color from their classes, so the turn goes on a wrapper. */}
+			<View className={open ? "rotate-90" : undefined}>
+				<Icon as={ChevronRight} className="text-muted-foreground size-5" />
+			</View>
 		</Pressable>
 		{open ? <View className="gap-6 px-4 pb-4">{children}</View> : null}
 	</Card>
 );
 
 /** Key numbers side by side. `unboxed` drops the frame, for use in a panel. */
-export const Stats = ({ items, unboxed }: { items: { label: string; value: string }[]; unboxed?: boolean }) => (
-	<Card className={cn("flex-row gap-0 py-4", unboxed && "border-0 py-0")}>
-		{items.map((item, i) => (
-			<View
-				key={item.label}
-				className={cn("min-w-0 flex-1 gap-0.5 px-4", i > 0 && "border-border border-l", unboxed && !i && "pl-0")}
-			>
-				<Text variant="number" lines={1}>
-					{item.value}
-				</Text>
-				<Text variant="small" soft lines={1}>
-					{item.label}
-				</Text>
-			</View>
-		))}
-	</Card>
-);
+export const Stats = ({ items, unboxed }: { items: { label: string; value: string }[]; unboxed?: boolean }) => {
+	// Four don't fit across a small phone, so they go in pairs.
+	const perRow = items.length === 4 ? 2 : 3;
+	const rows = items.filter((_, i) => i % perRow === 0).map((_, i) => items.slice(i * perRow, (i + 1) * perRow));
+	return (
+		<Card className={cn("gap-4 py-4", unboxed && "border-0 py-0 shadow-none")}>
+			{rows.map((row) => (
+				<View key={row[0]?.label} className="flex-row">
+					{row.map((item, i) => (
+						<View
+							key={item.label}
+							// Three share the row by how long they are, so an hour's time doesn't get cut off.
+							className={cn(
+								"min-w-0 gap-0.5 px-3",
+								perRow === 2 ? "flex-1" : "shrink grow",
+								i > 0 && "border-border border-l",
+								!i && (unboxed ? "pl-0" : "pl-4"),
+							)}
+						>
+							<Text variant="number" lines={1}>
+								{item.value}
+							</Text>
+							<Text variant="small" soft lines={1}>
+								{item.label}
+							</Text>
+						</View>
+					))}
+				</View>
+			))}
+		</Card>
+	);
+};
 
 /** A small label. With `pct` it takes the color for that share of max. */
 export const Tag = ({ children, pct }: { children: string; pct?: number }) => (

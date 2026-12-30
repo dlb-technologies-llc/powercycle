@@ -5,11 +5,14 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Text as BaseText } from "@/components/ui/text";
 import { cn } from "@/lib/utils";
 import { Button, type ButtonProps, IconButton, type IconButtonProps, WideButton } from "./Button";
+import { ErrorBanner } from "./messages";
 import { Text } from "./Text";
 
 export type Action = Omit<ButtonProps, "variant" | "compact">;
 /** A banner across the top of every screen, for something you must not miss. The whole banner is the button. */
 export const ScreenBanner = createContext<{ text: string; label: string; onPress: () => void } | null>(null);
+/** What went wrong, if anything. Every screen shows it under its header, so it never covers anything. */
+export const ScreenError = createContext<{ text: string; onClose: () => void } | null>(null);
 function ScreenBannerBar() {
 	const banner = useContext(ScreenBanner);
 	if (!banner) return null;
@@ -49,6 +52,7 @@ export function Screen({
 	children?: ReactNode;
 }) {
 	const inset = useSafeAreaInsets();
+	const error = useContext(ScreenError);
 	return (
 		<View className="bg-background flex-1" style={{ paddingTop: inset.top, paddingBottom: inset.bottom }}>
 			<StatusBar style="light" />
@@ -69,6 +73,7 @@ export function Screen({
 					<IconButton key={tool.label} {...tool} />
 				))}
 			</View>
+			{error ? <ErrorBanner onPress={error.onClose}>{error.text}</ErrorBanner> : null}
 			{top}
 			<ScrollView
 				keyboardShouldPersistTaps="handled"

@@ -30,6 +30,7 @@ export function WalkLog({ walk, now = 0, big }: { walk: Walk; now?: number; big?
 				</Stack>
 			) : null}
 			<Stats
+				unboxed={!big}
 				items={
 					big ? items : [{ label: name === "Mile" ? "Miles" : "Kilometers", value: formatDistance(walk) }, ...items]
 				}

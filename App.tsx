@@ -20,6 +20,7 @@ import { usePlan } from "./src/plan";
 import { Exercises } from "./src/screens/Exercises";
 import { History } from "./src/screens/History";
 import { Home } from "./src/screens/Home";
+import { Progress } from "./src/screens/Progress";
 import { Settings } from "./src/screens/Settings";
 import { Setup } from "./src/screens/Setup";
 import { Walk } from "./src/screens/Walk";
@@ -35,8 +36,7 @@ import {
 	useError,
 	useProfile,
 } from "./src/store";
-import { ErrorBanner } from "./src/ui/messages";
-import { Screen as Page, ScreenBanner } from "./src/ui/Screen";
+import { Screen as Page, ScreenBanner, ScreenError } from "./src/ui/Screen";
 import { Text } from "./src/ui/Text";
 
 Uniwind.setTheme("dark");
@@ -49,7 +49,7 @@ try {
 }
 setUpNotifications().catch((e) => console.warn("Notification setup:", e));
 
-type Screen = "home" | "workout" | "exercises" | "walk" | "history" | "settings" | "setup";
+type Screen = "home" | "workout" | "exercises" | "walk" | "progress" | "history" | "settings" | "setup";
 
 export default function App() {
 	const [ready, fontError] = useFonts({ Geist_400Regular, Geist_500Medium, Geist_600SemiBold, Geist_700Bold });
@@ -144,6 +144,8 @@ function Main() {
 			<Exercises plan={plan} onStart={start} onBack={home} />
 		) : screen === "walk" && walkId ? (
 			<Walk key={walkId} id={walkId} onLeave={home} />
+		) : screen === "progress" ? (
+			<Progress onBack={home} />
 		) : screen === "history" ? (
 			<History onBack={home} />
 		) : screen === "settings" ? (
@@ -153,10 +155,5 @@ function Main() {
 		) : (
 			<Home cycle={cycle} plan={plan} go={go} />
 		);
-	return (
-		<>
-			{page}
-			{error ? <ErrorBanner onPress={dismissError}>{error}</ErrorBanner> : null}
-		</>
-	);
+	return <ScreenError value={error ? { text: error, onClose: dismissError } : null}>{page}</ScreenError>;
 }
