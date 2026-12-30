@@ -79,3 +79,32 @@ test("pick an RPE, and it's kept with the set", async ({ page }) => {
 	await tap(page, "Skip the rest and finish");
 	await expect(page.getByText("RPE 8", { exact: true })).toBeVisible();
 });
+
+test("looking back at a finished lift offers only the way back", async ({ page }) => {
+	await begin(page);
+	await tap(page, "Done");
+	await tap(page, "Skip the rest and go to Pause squat");
+	await tap(page, "Start next set");
+	await page.getByRole("tab", { name: "Squat", exact: true }).click();
+	await expect(page.getByRole("heading", { name: "Squat", exact: true }).last()).toBeVisible();
+	for (const name of ["Done", "Skip set", "Undo", "Skip the rest and finish"])
+		await expect(button(page, name)).toHaveCount(0);
+	await tap(page, "Set 1, 140 × 10. Edit"); // a finished set can still be fixed
+	await reps(page).fill("9");
+	await tap(page, "Close");
+	await tap(page, "Back to pause squat, set 1");
+	await expect(page.getByRole("heading", { name: "190 lb × 6–10" })).toBeVisible();
+	await expect(button(page, "Done")).toBeVisible();
+});
+
+test("picking another lift while resting keeps the clock and shows only that lift", async ({ page }) => {
+	await begin(page);
+	await tap(page, "Done");
+	await page.getByRole("tab", { name: "Pause squat" }).click();
+	await expect(page.getByRole("timer")).toBeVisible();
+	await expect(page.getByText("Up next: pause squat, RPE 7–8")).toBeVisible();
+	await expect(weight(page)).toHaveCount(0);
+	await page.getByRole("tab", { name: "Squat", exact: true }).click();
+	await expect(page.getByText("You did set 1")).toBeVisible();
+	await expect(page.getByText("Up next: set 2")).toBeVisible();
+});
