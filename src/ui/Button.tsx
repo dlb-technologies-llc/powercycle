@@ -44,6 +44,10 @@ export function Button({
 			size={variant === "action" ? "lg" : compact ? "sm" : "default"}
 			aria-label={spokenLabel ?? label}
 			aria-pressed={variant === "selected" ? true : undefined}
+			// Android has no "pressed", so TalkBack hears "selected" instead.
+			accessibilityState={variant === "selected" ? { selected: true } : undefined}
+			// Brings the smaller button up to a 48dp target.
+			hitSlop={compact ? 4 : undefined}
 			disabled={disabled}
 			onPress={onPress}
 			className={cn("active:scale-[0.98]", !compact && "min-w-0 flex-1 px-2")}
@@ -74,7 +78,7 @@ export interface IconButtonProps {
 	onPress: () => void;
 }
 export const IconButton = ({ icon, label, onPress }: IconButtonProps) => (
-	<BaseButton variant="ghost" size="icon" aria-label={label} onPress={onPress}>
+	<BaseButton variant="ghost" size="icon" aria-label={label} onPress={onPress} hitSlop={2}>
 		<Icon as={icon} className="text-muted-foreground size-[22px]" />
 	</BaseButton>
 );

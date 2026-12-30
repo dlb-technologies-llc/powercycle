@@ -54,6 +54,7 @@ export const CycleTable = ({
 							role="button"
 							aria-label={`Round ${round + 1}, ${name}, ${state === "done" ? "done" : state === "passed" ? "skipped" : "to do"}`}
 							disabled={disabled}
+							hitSlop={2}
 							onPress={() => onPick({ round, day })}
 							className={cn(
 								"bg-muted h-11 min-w-0 flex-1 items-center justify-center rounded-md border-2 border-transparent active:opacity-60",
