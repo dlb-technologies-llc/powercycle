@@ -32,23 +32,23 @@ const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 /** Closes any workout or walk you left behind. */
 export const closeStale = (d: Data, now: number) => closeStaleWalk(closeStaleSessions(d, now), now);
 
-/** Reads a profile's data and works on it from now on. Throws if it can't be opened, leaving everything as it was. */
-function loadProfile(next: Profile) {
-	data = openData(next);
+/** Works on this profile's data from now on. */
+function startProfile(next: Profile, opened: Data) {
+	data = opened;
 	profile = next;
 	undoSteps = [];
 	// Rest and bar defaults come from the app, not from saved settings.
-	commit(closeStale({ ...data, settings: defaultSettings(data.settings.unit) }, Date.now()));
+	commitTellingWalkEnded(closeStale({ ...data, settings: defaultSettings(data.settings.unit) }, Date.now()));
 	if (next === "test" && !Object.keys(data.cycles).length) commit(sampleData(Date.now()));
 }
 /** Opens the profile you used last. Call it once, before anything is shown. */
 export function openStore() {
 	const last = lastProfile();
 	try {
-		loadProfile(last);
+		startProfile(last, openData(last));
 	} catch (e) {
 		if (last === "mine") throw e;
-		loadProfile("mine"); // a broken test profile must never lock you out of your own training
+		startProfile("mine", openData("mine")); // a broken test profile must never lock you out of your own training
 	}
 	syncWalk();
 }
@@ -59,8 +59,9 @@ export function switchProfile(next: Profile): boolean {
 		return false;
 	}
 	try {
-		loadProfile(next);
+		const opened = openData(next);
 		rememberProfile(next);
+		startProfile(next, opened);
 	} catch (e) {
 		showError(`The other profile couldn't be opened. ${errorText(e)}`);
 		return false;
@@ -88,6 +89,14 @@ function commit(next: Data): boolean {
 	return true;
 }
 
+/** Saves, and lets you know if that finished a walk you'd forgotten. */
+function commitTellingWalkEnded(next: Data) {
+	const id = activeWalk(data)?.id;
+	commit(next);
+	const walk = id ? data.walks[id] : undefined;
+	if (walk && walk.endedAt !== null) showWalkEndedAlert(walk);
+}
+
 const syncWalk = () => {
 	const walk = activeWalk(data);
 	syncWalkTracking(!!walk && walk.pausedAt === null, (e) => {
@@ -96,11 +105,7 @@ const syncWalk = () => {
 };
 // Points arrive here even with the screen off.
 onWalkPoints((points) => {
-	if (!data) return;
-	const id = activeWalk(data)?.id;
-	act((d) => addPoints(d, points));
-	const walk = id ? data.walks[id] : undefined;
-	if (walk && walk.endedAt !== null) showWalkEndedAlert(walk);
+	if (data) commitTellingWalkEnded(addPoints(data, points));
 });
 
 type Action = (d: Data, now: number) => Data;
