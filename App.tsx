@@ -35,8 +35,7 @@ import {
 	useError,
 	useProfile,
 } from "./src/store";
-import { ErrorBanner } from "./src/ui/messages";
-import { Screen as Page, ScreenBanner } from "./src/ui/Screen";
+import { Screen as Page, ScreenBanner, ScreenError } from "./src/ui/Screen";
 import { Text } from "./src/ui/Text";
 
 Uniwind.setTheme("dark");
@@ -153,10 +152,5 @@ function Main() {
 		) : (
 			<Home cycle={cycle} plan={plan} go={go} />
 		);
-	return (
-		<>
-			{page}
-			{error ? <ErrorBanner onPress={dismissError}>{error}</ErrorBanner> : null}
-		</>
-	);
+	return <ScreenError value={error ? { text: error, onClose: dismissError } : null}>{page}</ScreenError>;
 }
