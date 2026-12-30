@@ -47,6 +47,9 @@ Read `README.md` first for the layout and checks. The rules that matter:
 - Routes stay on the phone. The map loads street tiles from OpenFreeMap, which is the only thing a walk sends for.
 - Peloton workouts come from Health Connect (`src/device/health-connect.ts`), read only, Peloton's records only. Show what it shares and leave the rest blank; never estimate a missing distance. A walk also tracked here counts once.
 - `react-native-health-connect` stays on 5.x until this app is on React Native 0.89 or later.
+- There is one rule for which sets say something about your max (`hardSets` in `src/engine/estimated-max.ts`). The summary and the charts both use it, so they can't disagree.
+- Time estimates come from the lifter's own pace and always say "about". They're information, never a countdown or a control.
+- No streaks, badges or pep talk. Say what happened, and only when there's a fair comparison.
 - Never edit a shipped migration in `src/storage/sql.ts`. Add a new one.
 - Code that talks to the phone goes in `src/device`. `walk-tracking.ts` must load with the app, because Android can start it with no screen.
 - A `.web.ts` twin exports the same things as its phone version. List a new pair in `test/web-twins.test.ts`.

@@ -1,9 +1,9 @@
 import { shownCardio } from "./cardio";
-import { isLightRound } from "./cycle";
-import { isRampSet, MOST_REPS, maxFromSet, possibleReps, TOP_SET_RPE } from "./maxes";
+import { type MaxEstimate, mainSetsDone, maxEstimates, sessionLift } from "./estimated-max";
+import { MOST_REPS } from "./maxes";
 import { sessionSets } from "./records";
 import { trainingMs } from "./rest";
-import { type Data, LIFTS, type Lift, type Session, type SetLog } from "./types";
+import { type Data, LIFTS, type Lift, type SetLog } from "./types";
 import { walkMs } from "./walk-stats";
 import { convertWeight, estimateMax } from "./weights";
 
@@ -11,48 +11,14 @@ import { convertWeight, estimateMax } from "./weights";
 
 const HALF_YEAR = 183 * 86_400_000;
 
-/** Which main lift a set trained, if it was a main lift set you finished in a workout that's over. */
-function finishedMainLift(d: Data, set: SetLog, session: Session): Lift | null {
-	if (set.kind !== "main" || set.status !== "done" || set.reps < 1 || session.endedAt === null) return null;
-	return d.cycles[session.cycleId]?.program.days[session.day]?.lift ?? null;
-}
-
-/**
- * Whether a set says anything about your max: all-out sets, sets while finding a max, and sets you called hard.
- * A planned set you didn't rate only shows you followed the plan.
- */
-function showsMax(d: Data, set: SetLog, session: Session) {
-	if (possibleReps(set) > MOST_REPS) return false;
-	if (isRampSet(d, set)) return true;
-	if (isLightRound(d.cycles[session.cycleId], session.round)) return false;
-	return set.amrap || (set.rpe !== null && set.rpe >= TOP_SET_RPE[0]);
-}
-
-export interface MaxEstimate {
-	/** When the workout began. */
-	at: number;
-	/** In the unit you use now. */
-	max: number;
-	/** The set it came from, as recorded. */
-	from: SetLog;
-}
-/** Your estimated max for each lift over the last half year of lifting: one for each workout with a set to go by. */
+/** Your estimated max for each lift over the last half year of lifting. */
 export function maxHistory(d: Data): Record<Lift, MaxEstimate[]> {
-	const history: Record<Lift, MaxEstimate[]> = { squat: [], bench: [], deadlift: [], press: [] };
-	for (const session of Object.values(d.sessions).sort((a, b) => a.startedAt - b.startedAt)) {
-		// The heaviest is the closest thing to a real max, as when a new cycle is worked out.
-		const from = sessionSets(d, session.id)
-			.filter((s) => finishedMainLift(d, s, session) && showsMax(d, s, session))
-			.sort((a, b) => b.weight - a.weight || possibleReps(b) - possibleReps(a))[0];
-		const lift = from && finishedMainLift(d, from, session);
-		if (!lift) continue;
-		const max = convertWeight(maxFromSet(from), from.unit, d.settings.unit);
-		// One planned rep, done and not rated, shows you can lift at least that. It can't show you got weaker,
-		// and as a first estimate it would make the next one look like a gain.
-		const isOnlyAtLeast = from.planReps === 1 && from.reps === 1 && from.rpe === null;
-		if (isOnlyAtLeast && max < (history[lift].at(-1)?.max ?? max + 1)) continue;
-		history[lift].push({ at: session.startedAt, max, from });
-	}
+	const history = {
+		squat: maxEstimates(d, "squat"),
+		bench: maxEstimates(d, "bench"),
+		deadlift: maxEstimates(d, "deadlift"),
+		press: maxEstimates(d, "press"),
+	};
 	const latest = Math.max(0, ...LIFTS.map((lift) => history[lift].at(-1)?.at ?? 0));
 	for (const lift of LIFTS) history[lift] = history[lift].filter((point) => point.at >= latest - HALF_YEAR);
 	return history;
@@ -63,11 +29,10 @@ const CLOSE_TO_BEST = 0.9;
 /** Your best sets of a lift, heaviest first: each has more reps than any heavier one. */
 export function bestSets(d: Data, lift: Lift): SetLog[] {
 	const weight = (set: SetLog) => convertWeight(set.weight, set.unit, d.settings.unit);
-	const sets = Object.values(d.sets)
-		.filter((s) => {
-			const session = d.sessions[s.sessionId];
-			return s.reps <= MOST_REPS && !!session && finishedMainLift(d, s, session) === lift;
-		})
+	const sets = Object.values(d.sessions)
+		.filter((session) => session.endedAt !== null && sessionLift(d, session) === lift)
+		.flatMap((session) => mainSetsDone(d, session))
+		.filter((s) => s.reps <= MOST_REPS)
 		.sort((a, b) => weight(b) - weight(a) || b.reps - a.reps || (a.doneAt ?? 0) - (b.doneAt ?? 0));
 	const strength = (s: SetLog) => estimateMax(weight(s), s.reps);
 	const best = Math.max(0, ...sets.map(strength));

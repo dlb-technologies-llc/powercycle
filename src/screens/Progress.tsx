@@ -1,6 +1,7 @@
 import { ArrowLeft } from "lucide-react-native";
 import { useMemo, useState } from "react";
-import { averageWeekMs, bestSets, type MaxEstimate, maxHistory, trainingWeeks } from "../engine/progress";
+import type { MaxEstimate } from "../engine/estimated-max";
+import { averageWeekMs, bestSets, maxHistory, trainingWeeks } from "../engine/progress";
 import { LIFTS, type Lift, type Unit } from "../engine/types";
 import { useData } from "../store";
 import { hoursAndMinutes, LIFT_NAME, load, shortDate } from "../ui/format";

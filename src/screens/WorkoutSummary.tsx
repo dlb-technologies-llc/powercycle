@@ -2,13 +2,11 @@ import { Check, Plus, Undo2 } from "lucide-react-native";
 import { addExtra } from "../engine/build-session";
 import { isFindingMaxes, isLightRound } from "../engine/cycle";
 import { compareLift, type LiftComparison } from "../engine/lift-comparison";
-import { maxFromSet, topSet } from "../engine/maxes";
 import { trainingMs } from "../engine/rest";
 import { sessionExercises } from "../engine/session";
 import { finishSession } from "../engine/start-finish";
 import { preferredExercise } from "../engine/suggestions";
 import type { Session, SetLog } from "../engine/types";
-import { estimateMax, roundTo, weightStep } from "../engine/weights";
 import { act, actUndoable, clearUndo, undo, useCanUndo, useData } from "../store";
 import { WideButton } from "../ui/Button";
 import { ResultFields, RpeField } from "../ui/EditSet";
@@ -29,7 +27,7 @@ const dateOf = (at: number) => {
 function ComparisonPanel({ comparison: { unit, estimate, bestForReps } }: { comparison: LiftComparison }) {
 	const heaviest =
 		bestForReps && `The most weight you've done for ${bestForReps.reps} ${bestForReps.reps === 1 ? "rep" : "reps"}.`;
-	if (!estimate)
+	if (!estimate?.before)
 		return bestForReps && heaviest ? (
 			<Panel title={`${bestForReps.weight} ${unit} × ${bestForReps.reps}`} note={heaviest} />
 		) : null;
@@ -54,9 +52,6 @@ export function WorkoutSummary({ session, onLeave }: { session: Session; onLeave
 	const mainDone = done.some((s) => s.kind === "main");
 	const last = done.reduce<SetLog | null>((m, s) => (!m || (s.doneAt ?? 0) > (m.doneAt ?? 0) ? s : m), null);
 	const extras = day?.extras.filter((x) => !exercises.some((e) => e.slot === x.key)) ?? [];
-	const best = done
-		.filter((s) => s.amrap && s.reps <= 10)
-		.sort((x, y) => estimateMax(y.weight, y.reps) - estimateMax(x.weight, x.reps))[0];
 	const finish = () => {
 		act((x, now) => finishSession(x, session.id, now));
 		clearUndo();
@@ -65,12 +60,6 @@ export function WorkoutSummary({ session, onLeave }: { session: Session; onLeave
 	const minutes = last ? Math.max(1, Math.round(trainingMs(session, done) / 60_000)) : 0;
 	const volume = done.reduce((sum, s) => sum + s.weight * s.reps, 0);
 	const isFindingMax = isFindingMaxes(cycle, session.round);
-	const tested = isFindingMax && cycle && day ? topSet(d, cycle, day.lift) : null;
-	const max = tested
-		? maxFromSet(tested)
-		: best
-			? roundTo(estimateMax(best.weight, best.reps), weightStep(best.unit))
-			: null;
 	const comparison = compareLift(d, session);
 	const note = !done.length
 		? "Nothing logged, so finishing won't save this workout."
@@ -89,14 +78,14 @@ export function WorkoutSummary({ session, onLeave }: { session: Session; onLeave
 					items={[
 						{ label: done.length === 1 ? "Set" : "Sets", value: String(done.length) },
 						{ label: `Total ${done[0]?.unit ?? ""}`, value: volume.toLocaleString() },
-						// The comparison already says the max.
-						max && !comparison?.estimate
-							? { label: "Est. max", value: String(max) }
+						// With an earlier one to compare it with, the max is in the panel below.
+						comparison.estimate && !comparison.estimate.before
+							? { label: "Est. max", value: String(comparison.estimate.max) }
 							: { label: minutes === 1 ? "Minute" : "Minutes", value: String(minutes) },
 					]}
 				/>
 			) : null}
-			{comparison ? <ComparisonPanel comparison={comparison} /> : null}
+			<ComparisonPanel comparison={comparison} />
 			{last ? (
 				<Panel title={`Last set: ${midSentence(last.exercise)}`}>
 					<ResultFields id={last.id} />

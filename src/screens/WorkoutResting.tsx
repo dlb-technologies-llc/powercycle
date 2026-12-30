@@ -1,7 +1,6 @@
 import { Repeat2 } from "lucide-react-native";
-import { isRampSet, maxFromSet } from "../engine/maxes";
+import { isRampSet, MOST_REPS, maxFromSet, possibleReps } from "../engine/maxes";
 import type { Data, Rest, SetLog } from "../engine/types";
-import { estimateMax, roundTo, weightStep } from "../engine/weights";
 import { useData } from "../store";
 import { Button } from "../ui/Button";
 import { ResultFields, RpeField } from "../ui/EditSet";
@@ -28,14 +27,14 @@ type Props = {
 /** What an all-out set says about your max. */
 function maxNote(d: Data, set: SetLog) {
 	if (isRampSet(d, set)) {
-		if (set.reps < 1 || set.reps > 10) return undefined;
+		if (set.reps < 1 || possibleReps(set) > MOST_REPS) return undefined;
 		return set.rpe === null || set.rpe < 7
 			? "Pick an RPE. It's used to work out your max."
 			: `Estimated max ${maxFromSet(set)} ${set.unit}`;
 	}
 	if (!set.amrap || set.reps < 1) return undefined;
-	if (set.reps > 10) return "Too many reps to estimate a max from.";
-	return `Estimated max ${roundTo(estimateMax(set.weight, set.reps), weightStep(set.unit))} ${set.unit}`;
+	if (possibleReps(set) > MOST_REPS) return "Too many reps to estimate a max from.";
+	return `Estimated max ${maxFromSet(set)} ${set.unit}`;
 }
 
 /** How long you've rested and what it's for, with the set you just did open for correcting. */

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import Svg, { Circle, Line } from "react-native-svg";
-import type { MaxEstimate } from "../engine/progress";
+import type { MaxEstimate } from "../engine/estimated-max";
 import type { Unit } from "../engine/types";
 import { axisTicks } from "./chart-axis";
 import { load, shortDate } from "./format";
