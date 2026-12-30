@@ -2,7 +2,7 @@ import { putSets } from "./records";
 import type { Data, Session, SetLog, Settings } from "./types";
 
 /** A gap longer than this means you left and came back. It isn't rest. */
-const AWAY = 20 * 60_000;
+export const AWAY = 20 * 60_000;
 
 /** How long to rest after a main lift set. Light sets don't need a full rest. */
 export const mainRestSec = (settings: Settings, pct: number) =>

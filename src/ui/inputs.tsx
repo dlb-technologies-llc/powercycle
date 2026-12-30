@@ -93,10 +93,10 @@ export const NumberRow = ({ title, note, ...props }: StepperProps & { title: str
 		</View>
 	</View>
 );
-/** Labelled numbers side by side. */
+/** Labelled numbers side by side. Whole numbers are shorter, so a weight like 142.5 gets the wider half. */
 export const NumberPair = ({ children }: { children: ReactNode }) => <View className="flex-row gap-3">{children}</View>;
 export const NumberField = ({ title, ...props }: StepperProps & { title: string }) => (
-	<View className="min-w-0 flex-1 gap-1.5">
+	<View className={cn("min-w-0 gap-1.5", props.whole ? "flex-9" : "flex-11")}>
 		<Text variant="small" soft>
 			{title}
 		</Text>
@@ -118,9 +118,10 @@ export const TextField = ({
 	<Input
 		aria-label={label}
 		placeholder={placeholder}
+		placeholderTextColor={PLACEHOLDER}
 		value={value}
 		onChangeText={onChange}
 		maxLength={40}
-		className="h-10 flex-1"
+		className="h-12 flex-1 font-normal md:text-base"
 	/>
 );

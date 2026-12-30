@@ -2,10 +2,13 @@ import { Footprints, History, Play, Settings as SettingsIcon, SlidersHorizontal 
 import { useState } from "react";
 import { askToNotify } from "../device/notifications";
 import { prepareToWalk } from "../device/walk-tracking";
+import { buildSession } from "../engine/build-session";
 import { metersWalked, shownCardio } from "../engine/cardio";
 import { lastCycle, roundGoal, workoutStatus } from "../engine/cycle";
 import { maxFromSet, topSet } from "../engine/maxes";
+import { activeSession } from "../engine/session";
 import { preferredExercise } from "../engine/suggestions";
+import { estimateMinutes, minutesLeft } from "../engine/time-estimate";
 import type { Cycle } from "../engine/types";
 import { activeWalk, startWalk } from "../engine/walk";
 import { distanceUnit, formatDistance, metersPer } from "../engine/walk-stats";
@@ -90,9 +93,28 @@ export function Home({ cycle, plan, go }: { cycle: Cycle | null; plan: Plan | nu
 	);
 }
 
+/** Whether it fits before your next meeting, and what does if it doesn't. */
+function useTimeNote(cycle: Cycle, { position, day, second, extras, isFindingMax, isUnderWay }: Plan) {
+	const d = useData();
+	if (isUnderWay) {
+		const session = activeSession(d);
+		const minutes = session && minutesLeft(d, session.id);
+		return minutes ? `About ${minutes} min left.` : null;
+	}
+	if (isFindingMax) return null;
+	const { sets } = buildSession(d, cycle, position.round, position.day, Date.now(), { secondary: second, extras });
+	const withoutExtras = sets.filter((s) => s.kind !== "extra");
+	const shorter =
+		withoutExtras.length < sets.length
+			? { name: "Main and second lift", sets: withoutExtras }
+			: { name: `${day.name} alone`, sets: sets.filter((s) => s.kind === "main") };
+	return `About ${estimateMinutes(d, sets)} min. ${shorter.name}: ${estimateMinutes(d, shorter.sets)}.`;
+}
+
 function Next({ cycle, plan, onChange }: { cycle: Cycle; plan: Plan; onChange: () => void }) {
 	const d = useData();
 	const { position, day, round, isFindingMax, isUnderWay, second, extras, startingLoad } = plan;
+	const timeNote = useTimeNote(cycle, plan);
 	const max = cycle.maxes[day.lift];
 	const after = [
 		{ slot: day.secondary, name: second },
@@ -136,6 +158,7 @@ function Next({ cycle, plan, onChange }: { cycle: Cycle; plan: Plan; onChange: (
 						})}
 					/>
 				)}
+				{timeNote ? <Text soft>{timeNote}</Text> : null}
 			</Panel>
 			{isUnderWay ? null : (
 				<Panel title="Then">

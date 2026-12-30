@@ -79,3 +79,66 @@ test("pick an RPE, and it's kept with the set", async ({ page }) => {
 	await tap(page, "Skip the rest and finish");
 	await expect(page.getByText("RPE 8", { exact: true })).toBeVisible();
 });
+
+test("looking back at a finished lift offers only the way back", async ({ page }) => {
+	await begin(page);
+	await tap(page, "Done");
+	await tap(page, "Skip the rest and go to Pause squat");
+	await tap(page, "Start next set");
+	await page.getByRole("tab", { name: "Squat", exact: true }).click();
+	await expect(page.getByRole("heading", { name: "Squat", exact: true }).last()).toBeVisible();
+	for (const name of ["Done", "Skip set", "Undo", "Skip the rest and finish"])
+		await expect(button(page, name)).toHaveCount(0);
+	await tap(page, "Set 1, 140 × 10. Edit"); // a finished set can still be fixed
+	await reps(page).fill("9");
+	await tap(page, "Close");
+	await tap(page, "Back to pause squat, set 1");
+	await expect(page.getByRole("heading", { name: "190 lb × 6–10" })).toBeVisible();
+	await expect(button(page, "Done")).toBeVisible();
+});
+
+test("picking another lift while resting keeps the clock and shows only that lift", async ({ page }) => {
+	await begin(page);
+	await tap(page, "Done");
+	await page.getByRole("tab", { name: "Pause squat" }).click();
+	await expect(page.getByRole("timer")).toBeVisible();
+	await expect(page.getByText("Up next: pause squat, RPE 7–8")).toBeVisible();
+	await expect(weight(page)).toHaveCount(0);
+	await page.getByRole("tab", { name: "Squat", exact: true }).click();
+	await expect(page.getByText("You did set 1")).toBeVisible();
+	await expect(page.getByText("Up next: set 2")).toBeVisible();
+});
+
+test("the time left shows before you start and shrinks as you go", async ({ page }) => {
+	await expect(page.getByText("About 25 min. Squat alone: 15.")).toBeVisible();
+	await tap(page, "Change exercises");
+	await page.getByRole("checkbox", { name: "Leg extension" }).click();
+	await tap(page, "Back");
+	await expect(page.getByText("About 35 min. Main and second lift: 25.")).toBeVisible();
+	await begin(page);
+	await expect(page.getByText("Round 1, about 35 min left")).toBeVisible();
+	await tap(page, "Skip the rest and go to Pause squat");
+	await tap(page, "Skip the rest and go to Leg extension");
+	await expect(page.getByText("Round 1, about 5 min left")).toBeVisible();
+	await tap(page, "Skip set");
+	await tap(page, "Skip set");
+	await expect(page.getByText("Round 1", { exact: true })).toBeVisible();
+});
+
+test("the summary compares a lift with the last time, and stays quiet the first time", async ({ page }) => {
+	const squatFor = async (count: string) => {
+		await begin(page);
+		for (let i = 0; i < 5; i++) await tap(page, "Skip set");
+		await tap(page, "Done");
+		await reps(page).fill(count);
+		await tap(page, "Skip the rest and finish");
+		await expect(page.getByText("Workout done")).toBeVisible();
+	};
+	await squatFor("5");
+	await expect(page.getByText(/^Estimated max/)).toHaveCount(0);
+	await tap(page, "Finish workout");
+	for (let i = 0; i < 3; i++) await tap(page, "Skip this workout");
+	await squatFor("5");
+	await expect(page.getByText(/^Estimated max 335 lb$/)).toBeVisible();
+	await expect(page.getByText(/^Your best yet\. The estimate was 315 on /)).toBeVisible();
+});
