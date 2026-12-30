@@ -1,4 +1,4 @@
-import { Footprints, History, Play, Settings as SettingsIcon, SlidersHorizontal } from "lucide-react-native";
+import { ChartLine, Footprints, History, Play, Settings as SettingsIcon, SlidersHorizontal } from "lucide-react-native";
 import { useState } from "react";
 import { askToNotify } from "../device/notifications";
 import { prepareToWalk } from "../device/walk-tracking";
@@ -23,7 +23,7 @@ import { Panel, Stats, Tag } from "../ui/Panel";
 import { type Action, Screen } from "../ui/Screen";
 import { Text } from "../ui/Text";
 
-export type Go = (to: "workout" | "exercises" | "walk" | "history" | "settings" | "setup") => void;
+export type Go = (to: "workout" | "exercises" | "walk" | "progress" | "history" | "settings" | "setup") => void;
 const WEEK = 7 * 86_400_000;
 
 /** Where the app opens: what's next, and the way to everything else. It works with or without a cycle. */
@@ -66,6 +66,7 @@ export function Home({ cycle, plan, go }: { cycle: Cycle | null; plan: Plan | nu
 				},
 			]}
 			tools={[
+				{ icon: ChartLine, label: "Progress", onPress: () => go("progress") },
 				{ icon: History, label: "History", onPress: () => go("history") },
 				{ icon: SettingsIcon, label: "Settings", onPress: () => go("settings") },
 			]}

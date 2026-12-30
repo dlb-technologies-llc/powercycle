@@ -14,6 +14,12 @@ const SCALE: [number, [number, number, number]][] = [
 export const LIGHT = "#f7f3ee";
 export const DARK = "#0d0a13";
 export const PLACEHOLDER = "#6f6483";
+/** Charts of anything other than share of max stay neutral: lines, then gridlines, then the card behind them. */
+export const CHART_LINE = "#9c8bc0";
+export const CHART_GRID = "#2c243b";
+export const CHART_BACKGROUND = "#16111f";
+/** Parts of a stacked bar, from its foot up. Each is a clear step darker, so they read without color vision. */
+export const CHART_PARTS = [LIGHT, CHART_LINE, PLACEHOLDER] as const;
 /** A bar with no heat of its own. */
 export const PLAIN_BAR = "#4a3f60";
 /** The color for a share of max, from 0 to 1. */
