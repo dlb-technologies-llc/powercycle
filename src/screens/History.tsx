@@ -96,6 +96,7 @@ function CardioEntry({ entry: x, open, onPress }: { entry: Cardio; open: boolean
 		>
 			{x.title ? <Text>{x.title}</Text> : null}
 			<Stats
+				unboxed
 				items={[
 					{ label: "Time", value: time },
 					...(far ? [{ label: unit === "mi" ? "Miles" : "Km", value: far }] : []),
