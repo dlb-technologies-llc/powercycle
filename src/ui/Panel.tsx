@@ -74,7 +74,7 @@ export const Stats = ({ items, unboxed }: { items: { label: string; value: strin
 	const perRow = items.length === 4 ? 2 : 3;
 	const rows = items.filter((_, i) => i % perRow === 0).map((_, i) => items.slice(i * perRow, (i + 1) * perRow));
 	return (
-		<Card className={cn("gap-4 py-4", unboxed && "border-0 py-0")}>
+		<Card className={cn("gap-4 py-4", unboxed && "border-0 py-0 shadow-none")}>
 			{rows.map((row) => (
 				<View key={row[0]?.label} className="flex-row">
 					{row.map((item, i) => (
