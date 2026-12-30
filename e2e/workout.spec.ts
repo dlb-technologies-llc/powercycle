@@ -124,3 +124,21 @@ test("the time left shows before you start and shrinks as you go", async ({ page
 	await tap(page, "Skip set");
 	await expect(page.getByText("Round 1", { exact: true })).toBeVisible();
 });
+
+test("the summary compares a lift with the last time, and stays quiet the first time", async ({ page }) => {
+	const squatFor = async (count: string) => {
+		await begin(page);
+		for (let i = 0; i < 5; i++) await tap(page, "Skip set");
+		await tap(page, "Done");
+		await reps(page).fill(count);
+		await tap(page, "Skip the rest and finish");
+		await expect(page.getByText("Workout done")).toBeVisible();
+	};
+	await squatFor("5");
+	await expect(page.getByText(/^Estimated max/)).toHaveCount(0);
+	await tap(page, "Finish workout");
+	for (let i = 0; i < 3; i++) await tap(page, "Skip this workout");
+	await squatFor("5");
+	await expect(page.getByText(/^Estimated max 335 lb$/)).toBeVisible();
+	await expect(page.getByText(/^Your best yet\. The estimate was 315 on /)).toBeVisible();
+});
