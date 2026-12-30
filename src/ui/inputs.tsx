@@ -118,9 +118,10 @@ export const TextField = ({
 	<Input
 		aria-label={label}
 		placeholder={placeholder}
+		placeholderTextColor={PLACEHOLDER}
 		value={value}
 		onChangeText={onChange}
 		maxLength={40}
-		className="h-12 flex-1 font-normal"
+		className="h-12 flex-1 font-normal md:text-base"
 	/>
 );
