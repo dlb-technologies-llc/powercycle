@@ -10,11 +10,12 @@ import { AppState, BackHandler, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { Uniwind } from "uniwind";
 import "./src/global.css";
+import { refreshPeloton } from "./src/device/health-connect";
+import { onWalkAlertTapped, setUpNotifications } from "./src/device/notifications";
+import { watchForUpdates } from "./src/device/updates";
 import { activeCycle, activeSession } from "./src/engine/query";
 import { activeWalk } from "./src/engine/walk";
-import { refreshCardio } from "./src/health";
 import { usePlan } from "./src/plan";
-import { onWalkAlert, setUpRestAlert } from "./src/rest-alert";
 import { Exercises } from "./src/screens/Exercises";
 import { History } from "./src/screens/History";
 import { Home } from "./src/screens/Home";
@@ -24,7 +25,6 @@ import { Walk } from "./src/screens/Walk";
 import { Workout } from "./src/screens/Workout";
 import { act, dismissError, getData, open, switchProfile, tidy, useData, useError, useProfile } from "./src/store";
 import { ErrorBanner, Screen as Page, Strip, T } from "./src/ui/core";
-import { watchForUpdates } from "./src/updates";
 
 Uniwind.setTheme("dark");
 SplashScreen.preventAutoHideAsync();
@@ -34,7 +34,7 @@ try {
 } catch (e) {
 	failure = e instanceof Error ? e.message : String(e);
 }
-setUpRestAlert().catch((e) => console.warn("Rest alert setup:", e));
+setUpNotifications().catch((e) => console.warn("Notification setup:", e));
 
 type Screen = "home" | "workout" | "exercises" | "walk" | "history" | "settings" | "setup";
 
@@ -100,7 +100,7 @@ function Main() {
 		return () => back.remove();
 	}, [screen]);
 	useEffect(() => {
-		const refresh = () => refreshCardio().catch((e) => console.warn("Peloton:", e));
+		const refresh = () => refreshPeloton().catch((e) => console.warn("Peloton:", e));
 		refresh();
 		const sub = AppState.addEventListener("change", (state) => {
 			if (state !== "active") return;
@@ -113,7 +113,7 @@ function Main() {
 	useEffect(watchForUpdates, []);
 	useEffect(
 		() =>
-			onWalkAlert((id) => {
+			onWalkAlertTapped((id) => {
 				if (!getData().walks[id]) return;
 				setWalkId(id);
 				go("walk");

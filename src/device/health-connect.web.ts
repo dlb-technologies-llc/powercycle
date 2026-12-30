@@ -1,4 +1,4 @@
 // Browsers have no Health Connect.
-export const refreshCardio = async () => {};
-export const connectCardio = async () => 0;
-export const canConnect = false;
+export const hasHealthConnect = false;
+export const refreshPeloton = async () => {};
+export const connectPeloton = async () => 0;

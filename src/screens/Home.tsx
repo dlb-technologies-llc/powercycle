@@ -1,14 +1,14 @@
 import { Footprints, History, Play, Settings as SettingsIcon, SlidersHorizontal } from "lucide-react-native";
 import { useState } from "react";
+import { askToNotify } from "../device/notifications";
+import { prepareToWalk } from "../device/walk-tracking";
 import { metersWalked, shownCardio } from "../engine/cardio";
 import { percentOf } from "../engine/maths";
 import { lastCycle, maxFrom, preferredExercise, roundGoal, topSet, workoutState } from "../engine/query";
 import type { Cycle } from "../engine/types";
 import { activeWalk, distance, metersIn, startWalk, walkUnit } from "../engine/walk";
 import type { Plan } from "../plan";
-import { askToNotify } from "../rest-alert";
 import { act, useData } from "../store";
-import { readyToWalk } from "../track";
 import { type Action, Choice, Fill, List, Notice, Panel, Row, Screen, Stats, T, Tag, WideButton } from "../ui/core";
 import { CycleTable, HeatBars, load } from "../ui/log";
 
@@ -22,7 +22,7 @@ export function Home({ cycle, plan, go }: { cycle: Cycle | null; plan: Plan | nu
 	const [problem, setProblem] = useState<string | null>(null);
 	const goWalk = async () => {
 		if (!walk) {
-			const wrong = await readyToWalk().catch((e) => (e instanceof Error ? e.message : String(e)));
+			const wrong = await prepareToWalk().catch((e) => (e instanceof Error ? e.message : String(e)));
 			setProblem(wrong);
 			if (wrong) return;
 			await askToNotify().catch(() => {});

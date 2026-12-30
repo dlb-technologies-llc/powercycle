@@ -5,7 +5,7 @@ import { prime } from "../src/programs/prime";
 
 for (const m of ["expo-document-picker", "expo-file-system", "expo-sharing"])
 	mock.module(m, () => ({ File: class {}, Paths: {} }));
-const { parseBackup } = await import("../src/backup");
+const { parseBackup } = await import("../src/device/backup");
 
 test("a backup restores exactly, and bad files are refused", () => {
 	const d = startSession(

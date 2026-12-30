@@ -1,23 +1,24 @@
-import type { Point } from "./engine/walk";
+import type { Point } from "../engine/walk";
 
-let receive: (points: Point[]) => void = () => {};
-export const onPoints = (fn: typeof receive) => {
-	receive = fn;
+let receivePoints: (points: Point[]) => void = () => {};
+export const onWalkPoints = (receive: typeof receivePoints) => {
+	receivePoints = receive;
 };
-export const readyToWalk = async (): Promise<string | null> =>
+
+export const prepareToWalk = async (): Promise<string | null> =>
 	typeof navigator !== "undefined" && "geolocation" in navigator ? null : "This browser can't tell where you are.";
 
-let watch: number | null = null;
-export function syncTracking(on: boolean, onError: (e: unknown) => void) {
-	if (on === (watch !== null)) return;
-	if (!on) {
-		if (watch !== null) navigator.geolocation.clearWatch(watch);
-		watch = null;
+let watchId: number | null = null;
+export function syncWalkTracking(shouldTrack: boolean, onError: (error: unknown) => void) {
+	if (shouldTrack === (watchId !== null)) return;
+	if (watchId !== null) {
+		navigator.geolocation.clearWatch(watchId);
+		watchId = null;
 		return;
 	}
-	watch = navigator.geolocation.watchPosition(
+	watchId = navigator.geolocation.watchPosition(
 		({ coords, timestamp }) =>
-			receive([
+			receivePoints([
 				{
 					lat: coords.latitude,
 					lon: coords.longitude,
@@ -26,7 +27,7 @@ export function syncTracking(on: boolean, onError: (e: unknown) => void) {
 					speed: coords.speed,
 				},
 			]),
-		(e) => onError(new Error(e.message)),
+		(error) => onError(new Error(error.message)),
 		{ enableHighAccuracy: true },
 	);
 }

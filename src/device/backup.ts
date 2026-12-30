@@ -1,7 +1,7 @@
 import * as DocumentPicker from "expo-document-picker";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
-import { Data } from "./engine/types";
+import { Data } from "../engine/types";
 
 const FORMAT = 1;
 const stamp = () => {
