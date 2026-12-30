@@ -29,6 +29,7 @@ export const MIGRATIONS = [
 		endedAt INTEGER NOT NULL, meters REAL, calories REAL, heartRate REAL, hidden INTEGER NOT NULL, updatedAt INTEGER NOT NULL);`,
 ];
 
+/** Where each part of the data lives, and which columns SQLite can't hold as they are. */
 const TABLES = {
 	cycles: { table: "cycle", json: ["program", "maxes"], bool: [] },
 	sessions: { table: "session", json: [], bool: ["passed"] },
@@ -36,13 +37,12 @@ const TABLES = {
 	walks: { table: "walk", json: ["splits", "last"], bool: [] },
 	cardio: { table: "cardio", json: [], bool: ["hidden"] },
 } as const satisfies Record<string, { table: string; json: readonly string[]; bool: readonly string[] }>;
-type Name = keyof typeof TABLES;
-const NAMES: Name[] = ["cycles", "sessions", "sets", "walks", "cardio"];
+const COLLECTIONS: (keyof typeof TABLES)[] = ["cycles", "sessions", "sets", "walks", "cardio"];
 
-const encode = (v: unknown): string | number | null => {
-	if (v === null || typeof v === "string" || typeof v === "number") return v;
-	if (typeof v === "boolean") return v ? 1 : 0;
-	return JSON.stringify(v);
+const encode = (value: unknown): string | number | null => {
+	if (value === null || typeof value === "string" || typeof value === "number") return value;
+	if (typeof value === "boolean") return value ? 1 : 0;
+	return JSON.stringify(value);
 };
 
 export function migrate(db: Db) {
@@ -60,14 +60,14 @@ export function migrate(db: Db) {
 export function load(db: Db): Data {
 	const raw: Record<string, unknown> = { ...emptyData() };
 	for (const row of db.all("SELECT key, value FROM kv")) raw[String(row.key)] = JSON.parse(String(row.value));
-	for (const name of NAMES) {
-		const { table, json, bool } = TABLES[name];
-		raw[name] = Object.fromEntries(
+	for (const collection of COLLECTIONS) {
+		const { table, json, bool } = TABLES[collection];
+		raw[collection] = Object.fromEntries(
 			db.all(`SELECT * FROM ${table}`).map((row) => {
-				const out: Record<string, unknown> = { ...row };
-				for (const k of json) out[k] = JSON.parse(String(row[k]));
-				for (const k of bool) out[k] = row[k] === 1;
-				return [row.id, out];
+				const decoded: Record<string, unknown> = { ...row };
+				for (const column of json) decoded[column] = JSON.parse(String(row[column]));
+				for (const column of bool) decoded[column] = row[column] === 1;
+				return [row.id, decoded];
 			}),
 		);
 	}
@@ -80,18 +80,16 @@ export function save(db: Db, prev: Data, next: Data) {
 		for (const key of ["settings", "rest"] as const)
 			if (prev[key] !== next[key])
 				db.run("INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)", [key, JSON.stringify(next[key])]);
-		for (const name of NAMES) {
-			const { table } = TABLES[name];
-			const before: Record<string, object> = prev[name];
-			const after: Record<string, object> = next[name];
+		for (const collection of COLLECTIONS) {
+			const { table } = TABLES[collection];
+			const before: Record<string, object> = prev[collection];
+			const after: Record<string, object> = next[collection];
 			if (before === after) continue;
 			for (const [id, row] of Object.entries(after)) {
 				if (before[id] === row) continue;
-				const cols = Object.entries(row);
-				db.run(
-					`INSERT OR REPLACE INTO ${table} (${cols.map(([k]) => k).join(", ")}) VALUES (${cols.map(() => "?").join(", ")})`,
-					cols.map(([, v]) => encode(v)),
-				);
+				const columns = Object.keys(row).join(", ");
+				const values = Object.values(row).map(encode);
+				db.run(`INSERT OR REPLACE INTO ${table} (${columns}) VALUES (${values.map(() => "?").join(", ")})`, values);
 			}
 			for (const id of Object.keys(before)) if (!(id in after)) db.run(`DELETE FROM ${table} WHERE id = ?`, [id]);
 		}
