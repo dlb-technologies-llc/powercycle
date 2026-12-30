@@ -7,7 +7,11 @@ import { sampleData } from "../engine/sample";
 import { LIFTS, type Lift, type Maxes, type Unit } from "../engine/types";
 import { findMaxes, prime } from "../programs/prime";
 import { act, clearUndo, getData, switchProfile, useProfile } from "../store";
-import { Button, List, NumberRow, Panel, Row, Screen, WideButton } from "../ui/core";
+import { Button, WideButton } from "../ui/Button";
+import { NumberRow } from "../ui/inputs";
+import { List, Row } from "../ui/layout";
+import { Panel } from "../ui/Panel";
+import { Screen } from "../ui/Screen";
 
 const NAME: Record<Lift, string> = {
 	squat: "Squat",

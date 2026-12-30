@@ -19,7 +19,11 @@ import { sampleData } from "../engine/sample";
 import { type Data, emptyData } from "../engine/types";
 import { canConnect, connectCardio } from "../health";
 import { act, clearUndo, switchProfile, useData, useProfile } from "../store";
-import { Confirm, Notice, Panel, Screen, T, WideButton } from "../ui/core";
+import { Confirm, WideButton } from "../ui/Button";
+import { Notice } from "../ui/messages";
+import { Panel } from "../ui/Panel";
+import { Screen } from "../ui/Screen";
+import { T } from "../ui/Text";
 import { checkForUpdate, restart, useUpdateReady, versionNote } from "../updates";
 
 export function Settings({ onBack, onEnded }: { onBack: () => void; onEnded: () => void }) {

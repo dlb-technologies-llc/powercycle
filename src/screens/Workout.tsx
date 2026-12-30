@@ -22,22 +22,19 @@ import {
 } from "../engine/query";
 import type { Data, Rest, Session, SetLog } from "../engine/types";
 import { act, actUndoable, clearUndo, undo, useCanUndo, useData } from "../store";
-import {
-	type Action,
-	Button,
-	Panel,
-	Row,
-	Screen,
-	Sheet,
-	Stack,
-	Stats,
-	T,
-	Tag,
-	TextField,
-	WideButton,
-} from "../ui/core";
+import { Button, WideButton } from "../ui/Button";
 import { DidFields, EditSet, NextWeight, RpeField } from "../ui/EditSet";
-import { ExerciseLog, HeatBars, Hero, LiftTabs, load, midSentence, RestTimer, repsPlan, SessionLog } from "../ui/log";
+import { ExerciseLog, SessionLog } from "../ui/ExerciseLog";
+import { load, midSentence, repsPlan } from "../ui/format";
+import { HeatBars } from "../ui/HeatBars";
+import { TextField } from "../ui/inputs";
+import { LiftTabs } from "../ui/LiftTabs";
+import { Row, Stack } from "../ui/layout";
+import { Sheet } from "../ui/messages";
+import { Panel, Stats, Tag } from "../ui/Panel";
+import { Hero, RestTimer } from "../ui/RestTimer";
+import { type Action, Screen } from "../ui/Screen";
+import { T } from "../ui/Text";
 
 const buzz = (kind: "tap" | "over") => {
 	if (Platform.OS === "web") return;

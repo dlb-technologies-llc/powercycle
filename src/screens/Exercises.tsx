@@ -2,7 +2,10 @@ import { ArrowLeft, Play } from "lucide-react-native";
 import { preferredExercise } from "../engine/query";
 import type { Plan } from "../plan";
 import { useData } from "../store";
-import { Choice, List, Panel, Screen } from "../ui/core";
+import { Choice } from "../ui/choices";
+import { List } from "../ui/layout";
+import { Panel } from "../ui/Panel";
+import { Screen } from "../ui/Screen";
 
 /** Change today's second lift and accessories. Your picks are kept if you go back. */
 export function Exercises({ plan, onStart, onBack }: { plan: Plan; onStart: () => void; onBack: () => void }) {

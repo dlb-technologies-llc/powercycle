@@ -23,7 +23,9 @@ import { Setup } from "./src/screens/Setup";
 import { Walk } from "./src/screens/Walk";
 import { Workout } from "./src/screens/Workout";
 import { act, dismissError, getData, open, switchProfile, tidy, useData, useError, useProfile } from "./src/store";
-import { ErrorBanner, Screen as Page, Strip, T } from "./src/ui/core";
+import { ErrorBanner } from "./src/ui/messages";
+import { Screen as Page, Strip } from "./src/ui/Screen";
+import { T } from "./src/ui/Text";
 import { watchForUpdates } from "./src/updates";
 
 Uniwind.setTheme("dark");

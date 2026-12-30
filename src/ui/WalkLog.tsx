@@ -1,8 +1,10 @@
 import { useMemo } from "react";
 import type { Walk } from "../engine/types";
 import { clock, distance, routeLines, splitTimes, walkMs, walkPace } from "../engine/walk";
-import { Fill, List, Panel, Row, Stack, Stats, T } from "./core";
+import { Fill, List, Row, Stack } from "./layout";
+import { Panel, Stats } from "./Panel";
 import { RouteMap } from "./RouteMap";
+import { T } from "./Text";
 
 /** One walk: the map, the numbers, and each full mile or kilometer. `now` is only needed while it's going. */
 export function WalkLog({ walk, now = 0, big }: { walk: Walk; now?: number; big?: boolean }) {

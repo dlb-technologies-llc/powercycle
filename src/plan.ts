@@ -5,8 +5,8 @@ import { activeSession, isLight, isTest, nextWorkout, preferredExercise, prefill
 import type { Cycle, Slot } from "./engine/types";
 import { askToNotify } from "./rest-alert";
 import { act, clearUndo, useData } from "./store";
-import type { Action } from "./ui/core";
-import { load } from "./ui/log";
+import { load } from "./ui/format";
+import type { Action } from "./ui/Screen";
 
 export type Spot = { round: number; day: number };
 interface Picks {

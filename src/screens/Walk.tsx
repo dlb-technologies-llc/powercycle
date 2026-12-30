@@ -2,8 +2,9 @@ import { ArrowLeft, Pause, Play, Square } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { finishWalk, pauseWalk, reopenWalk, resumeWalk } from "../engine/walk";
 import { act, useData } from "../store";
-import { Notice, Screen } from "../ui/core";
-import { WalkLog } from "../ui/walk";
+import { Notice } from "../ui/messages";
+import { Screen } from "../ui/Screen";
+import { WalkLog } from "../ui/WalkLog";
 
 /** A walk under way, then its result. Finish by accident and you can carry on. */
 export function Walk({ id, onLeave }: { id: string; onLeave: () => void }) {

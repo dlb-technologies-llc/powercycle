@@ -2,7 +2,11 @@ import { editSet, setStatus } from "../engine/actions";
 import { increment } from "../engine/maths";
 import { isLight, isRamp, slotOf, TOP_RPE, targetRpe } from "../engine/query";
 import { act, useData } from "../store";
-import { Button, NumberField, NumberPair, Row, Scale, Sheet, WideButton } from "./core";
+import { Button, WideButton } from "./Button";
+import { Scale } from "./choices";
+import { NumberField, NumberPair } from "./inputs";
+import { Row } from "./layout";
+import { Sheet } from "./messages";
 
 /** Choose the weight for a set you haven't done yet. Only for ramps, where the jumps are up to you. */
 export function NextWeight({ id }: { id: string }) {

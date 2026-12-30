@@ -9,8 +9,16 @@ import type { Plan } from "../plan";
 import { askToNotify } from "../rest-alert";
 import { act, useData } from "../store";
 import { readyToWalk } from "../track";
-import { type Action, Choice, Fill, List, Notice, Panel, Row, Screen, Stats, T, Tag, WideButton } from "../ui/core";
-import { CycleTable, HeatBars, load } from "../ui/log";
+import { WideButton } from "../ui/Button";
+import { CycleTable } from "../ui/CycleTable";
+import { Choice } from "../ui/choices";
+import { load } from "../ui/format";
+import { HeatBars } from "../ui/HeatBars";
+import { Fill, List, Row } from "../ui/layout";
+import { Notice } from "../ui/messages";
+import { Panel, Stats, Tag } from "../ui/Panel";
+import { type Action, Screen } from "../ui/Screen";
+import { T } from "../ui/Text";
 
 export type Go = (to: "workout" | "exercises" | "walk" | "history" | "settings" | "setup") => void;
 const WEEK = 7 * 86_400_000;

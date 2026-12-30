@@ -6,9 +6,14 @@ import { isTest, maxFrom, setsOf, topSet } from "../engine/query";
 import type { Cardio, Data, Session, Walk } from "../engine/types";
 import { clock, deleteWalk, distance, metersIn, walkMs, walkUnit } from "../engine/walk";
 import { act, clearUndo, useData } from "../store";
-import { Confirm, Expander, Fill, Row, Screen, Stats, T, WideButton } from "../ui/core";
-import { HeatStrip, SessionLog } from "../ui/log";
-import { WalkLog } from "../ui/walk";
+import { Confirm, WideButton } from "../ui/Button";
+import { SessionLog } from "../ui/ExerciseLog";
+import { HeatStrip } from "../ui/HeatBars";
+import { Fill, Row } from "../ui/layout";
+import { Expander, Stats } from "../ui/Panel";
+import { Screen } from "../ui/Screen";
+import { T } from "../ui/Text";
+import { WalkLog } from "../ui/WalkLog";
 
 const describe = (d: Data, s: Session) => {
 	const program = d.cycles[s.cycleId]?.program;
