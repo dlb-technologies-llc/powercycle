@@ -2,10 +2,14 @@ import { editSet, setStatus } from "../engine/actions";
 import { increment } from "../engine/maths";
 import { isLight, isRamp, slotOf, TOP_RPE, targetRpe } from "../engine/query";
 import { act, useData } from "../store";
-import { Button, NumberField, NumberPair, Row, Scale, Sheet, WideButton } from "./core";
+import { Button, WideButton } from "./Button";
+import { ScalePicker } from "./choices";
+import { NumberField, NumberPair } from "./inputs";
+import { Row } from "./layout";
+import { Sheet } from "./Sheet";
 
 /** Choose the weight for a set you haven't done yet. Only for ramps, where the jumps are up to you. */
-export function NextWeight({ id }: { id: string }) {
+export function WeightField({ id }: { id: string }) {
 	const set = useData().sets[id];
 	if (!set) return null;
 	return (
@@ -20,7 +24,7 @@ export function NextWeight({ id }: { id: string }) {
 }
 
 /** The two numbers that say what you did. */
-export function DidFields({ id }: { id: string }) {
+export function ResultFields({ id }: { id: string }) {
 	const set = useData().sets[id];
 	if (!set) return null;
 	return (
@@ -56,7 +60,7 @@ export function RpeField({ id }: { id: string }) {
 	if (!set || (set.kind === "main" && !ramp)) return null;
 	const [low, high] = ramp ? TOP_RPE : slot && session ? targetRpe(slot, isLight(cycle, session.round)) : [0, 0];
 	return (
-		<Scale
+		<ScalePicker
 			title="RPE"
 			note={high ? `Target ${low}–${high}` : undefined}
 			values={SCALE}
@@ -74,17 +78,17 @@ export function EditSet({ id, onClose }: { id: string; onClose: () => void }) {
 	const status = (to: "done" | "skipped") => act((d, now) => setStatus(d, id, to, now));
 	return (
 		<Sheet title={`${set.exercise}, set ${set.idx + 1}`} onClose={onClose}>
-			<DidFields id={id} />
+			<ResultFields id={id} />
 			<RpeField id={id} />
 			<Row>
-				<Button label="Done" kind={set.status === "done" ? "selected" : "control"} onPress={() => status("done")} />
+				<Button label="Done" variant={set.status === "done" ? "selected" : "control"} onPress={() => status("done")} />
 				<Button
 					label="Skipped"
-					kind={set.status === "skipped" ? "selected" : "control"}
+					variant={set.status === "skipped" ? "selected" : "control"}
 					onPress={() => status("skipped")}
 				/>
 			</Row>
-			<WideButton kind="action" label="Close" onPress={onClose} />
+			<WideButton variant="action" label="Close" onPress={onClose} />
 		</Sheet>
 	);
 }

@@ -24,7 +24,9 @@ import { Setup } from "./src/screens/Setup";
 import { Walk } from "./src/screens/Walk";
 import { Workout } from "./src/screens/Workout";
 import { act, dismissError, getData, open, switchProfile, tidy, useData, useError, useProfile } from "./src/store";
-import { ErrorBanner, Screen as Page, Strip, T } from "./src/ui/core";
+import { ErrorBanner } from "./src/ui/messages";
+import { Screen as Page, ScreenBanner } from "./src/ui/Screen";
+import { Text } from "./src/ui/Text";
 
 Uniwind.setTheme("dark");
 SplashScreen.preventAutoHideAsync();
@@ -59,8 +61,8 @@ export default function App() {
 
 const Failed = ({ why }: { why: string }) => (
 	<Page title="Your training data couldn't be opened">
-		<T>Nothing has been deleted. Don't uninstall the app, since that would erase it.</T>
-		<T soft>{why}</T>
+		<Text>Nothing has been deleted. Don't uninstall the app, since that would erase it.</Text>
+		<Text soft>{why}</Text>
 	</Page>
 );
 
@@ -69,9 +71,9 @@ const BACK = { text: "Test profile", label: "Back to my training", onPress: () =
 function Profiles() {
 	const profile = useProfile();
 	return (
-		<Strip value={profile === "test" ? BACK : null}>
+		<ScreenBanner value={profile === "test" ? BACK : null}>
 			<Main key={profile} />
-		</Strip>
+		</ScreenBanner>
 	);
 }
 

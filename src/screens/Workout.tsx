@@ -22,22 +22,19 @@ import {
 } from "../engine/query";
 import type { Data, Rest, Session, SetLog } from "../engine/types";
 import { act, actUndoable, clearUndo, undo, useCanUndo, useData } from "../store";
-import {
-	type Action,
-	Button,
-	Panel,
-	Row,
-	Screen,
-	Sheet,
-	Stack,
-	Stats,
-	T,
-	Tag,
-	TextField,
-	WideButton,
-} from "../ui/core";
-import { DidFields, EditSet, NextWeight, RpeField } from "../ui/EditSet";
-import { ExerciseLog, HeatBars, Hero, LiftTabs, load, midSentence, RestTimer, repsPlan, SessionLog } from "../ui/log";
+import { Button, WideButton } from "../ui/Button";
+import { EditSet, ResultFields, RpeField, WeightField } from "../ui/EditSet";
+import { ExerciseLog, SessionLog } from "../ui/ExerciseLog";
+import { load, midSentence, repsPlan } from "../ui/format";
+import { HeatBars } from "../ui/HeatBars";
+import { TextField } from "../ui/inputs";
+import { LiftTabs } from "../ui/LiftTabs";
+import { Row, Stack } from "../ui/layout";
+import { Panel, Stats, Tag } from "../ui/Panel";
+import { BigNumber, RestTimer } from "../ui/RestTimer";
+import { type Action, Screen } from "../ui/Screen";
+import { Sheet } from "../ui/Sheet";
+import { Text } from "../ui/Text";
 
 const buzz = (kind: "tap" | "over") => {
 	if (Platform.OS === "web") return;
@@ -152,7 +149,7 @@ function Lift({ session, set, exercises, onLeave }: Props & { set: SetLog }) {
 
 	const start: Action = {
 		label: changing ? `Start ${midSentence(set.exercise)}` : `Start set ${set.idx + 1}`,
-		hint: "Start next set",
+		spokenLabel: "Start next set",
 		icon: Play,
 		pct,
 		onPress: () => once(() => act(a.endRest)),
@@ -195,12 +192,12 @@ function Lift({ session, set, exercises, onLeave }: Props & { set: SetLog }) {
 						: [
 								{
 									label: `Skip set ${set.idx + 1}`,
-									hint: "Skip set",
+									spokenLabel: "Skip set",
 									onPress: () => once(() => actUndoable((x, now) => a.skipSet(x, set.id, now))),
 								},
 								{
 									label: after ? "Next lift" : "Finish",
-									hint: after ? `Skip the rest and go to ${after.name}` : "Skip the rest and finish",
+									spokenLabel: after ? `Skip the rest and go to ${after.name}` : "Skip the rest and finish",
 									onPress: () =>
 										once(() =>
 											actUndoable((x, now) =>
@@ -221,15 +218,21 @@ function Lift({ session, set, exercises, onLeave }: Props & { set: SetLog }) {
 							<RestTimer left={left} over={over} total={d.rest.total} />
 							<Row>
 								<Stack gap="xs">
-									<T as="small" soft>
+									<Text variant="small" soft>
 										{changing
 											? `Up next: ${midSentence(set.exercise)}${rpe ? `, ${rpe}` : ""}`
 											: `Up next: set ${set.idx + 1}${rpe ? `, ${rpe}` : ""}`}
-									</T>
-									<T as="load">{load(set.weight, target)}</T>
+									</Text>
+									<Text variant="number">{load(set.weight, target)}</Text>
 								</Stack>
 								{slot ? (
-									<Button hug icon={Repeat2} label="Swap" hint="Swap exercise" onPress={() => setSwapping(true)} />
+									<Button
+										compact
+										icon={Repeat2}
+										label="Swap"
+										spokenLabel="Swap exercise"
+										onPress={() => setSwapping(true)}
+									/>
 								) : pct ? (
 									<Tag pct={pct}>{`${Math.round(pct * 100)}% of max`}</Tag>
 								) : null}
@@ -241,7 +244,7 @@ function Lift({ session, set, exercises, onLeave }: Props & { set: SetLog }) {
 							}
 							note={maxNote(d, last) ?? undefined}
 						>
-							<DidFields id={last.id} />
+							<ResultFields id={last.id} />
 							<RpeField id={last.id} />
 						</Panel>
 					</>
@@ -251,28 +254,28 @@ function Lift({ session, set, exercises, onLeave }: Props & { set: SetLog }) {
 						side={pct ? <Tag pct={pct}>{`${Math.round(pct * 100)}% of max`}</Tag> : rpe ? <Tag>{rpe}</Tag> : undefined}
 					>
 						<Stack gap="xs">
-							<Hero
+							<BigNumber
 								value={set.weight ? String(set.weight) : "Bodyweight"}
 								unit={set.weight ? set.unit : ""}
 								label={`${set.weight || "Bodyweight"}${set.weight ? ` ${set.unit}` : ""} × ${target}`}
 							/>
-							<T as="title" plain>{`${target} ${target === "1" ? "rep" : "reps"}`}</T>
+							<Text variant="title" plain>{`${target} ${target === "1" ? "rep" : "reps"}`}</Text>
 						</Stack>
 						{ramp ? (
 							<>
-								<T>Work up to a hard set of 3, about RPE 8 or 9. Then stop.</T>
-								<NextWeight id={set.id} />
+								<Text>Work up to a hard set of 3, about RPE 8 or 9. Then stop.</Text>
+								<WeightField id={set.id} />
 							</>
 						) : null}
 						{set.amrap || note ? (
 							<Stack gap="xs">
-								{set.amrap ? <T>As many good reps as you can. Stop before one fails.</T> : null}
-								{note ? <T soft>{note}</T> : null}
+								{set.amrap ? <Text>As many good reps as you can. Stop before one fails.</Text> : null}
+								{note ? <Text soft>{note}</Text> : null}
 							</Stack>
 						) : null}
 						{slot ? (
 							<Row>
-								<Button hug icon={Repeat2} label="Swap exercise" onPress={() => setSwapping(true)} />
+								<Button compact icon={Repeat2} label="Swap exercise" onPress={() => setSwapping(true)} />
 							</Row>
 						) : null}
 					</Panel>
@@ -280,7 +283,10 @@ function Lift({ session, set, exercises, onLeave }: Props & { set: SetLog }) {
 				{looking === null && exercise ? (
 					<Panel>
 						<HeatBars
-							tall={exercise.kind !== "main" || testing ? 40 : resting ? 72 : Math.max(72, Math.min(200, screen - 690))}
+							onPick={setEditing}
+							height={
+								exercise.kind !== "main" || testing ? 40 : resting ? 72 : Math.max(72, Math.min(200, screen - 690))
+							}
 							bars={exercise.sets.map((s) => {
 								const logged = s.status !== "pending";
 								return {
@@ -299,7 +305,6 @@ function Lift({ session, set, exercises, onLeave }: Props & { set: SetLog }) {
 									label: logged
 										? `Set ${s.idx + 1}, ${s.status === "done" ? load(s.weight, s.reps) : "skipped"}. Edit`
 										: `Set ${s.idx + 1}, ${load(s.weight, repsPlan(s))}`,
-									onPress: logged ? () => setEditing(s.id) : undefined,
 								};
 							})}
 						/>
@@ -334,7 +339,7 @@ function Swap({ options, current, onPick, onClose }: SwapProps) {
 				))}
 			<Row>
 				<TextField label="Another exercise" placeholder="Something else" value={own} onChange={setOwn} />
-				<Button hug label="Use" onPress={() => own.trim() && onPick(own.trim())} />
+				<Button compact label="Use" onPress={() => own.trim() && onPick(own.trim())} />
 			</Row>
 		</Sheet>
 	);
@@ -392,7 +397,7 @@ function Summary({ session, exercises, onLeave }: Props) {
 			) : null}
 			{last ? (
 				<Panel title={`Last set: ${midSentence(last.exercise)}`}>
-					<DidFields id={last.id} />
+					<ResultFields id={last.id} />
 					<RpeField id={last.id} />
 				</Panel>
 			) : null}

@@ -10,8 +10,12 @@ const SCALE: [number, [number, number, number]][] = [
 	[0.95, [254, 164, 110]],
 	[1, [254, 207, 146]],
 ];
+// For the few places that take a color but not a class.
 export const LIGHT = "#f7f3ee";
-const DARK = "#0d0a13";
+export const DARK = "#0d0a13";
+export const PLACEHOLDER = "#6f6483";
+/** A bar with no heat of its own. */
+export const PLAIN_BAR = "#4a3f60";
 /** The color for a share of max, from 0 to 1. */
 export function heat(pct: number) {
 	const hi = SCALE.findIndex(([p]) => p >= pct);
