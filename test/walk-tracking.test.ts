@@ -32,7 +32,7 @@ mock.module("expo-sqlite", () => ({
 test("Android can start the app with no screen, and the walk still gets its points", async () => {
 	const store = await import("../src/store");
 	const walkTask = tasks.get("walk") ?? expect.unreachable();
-	store.open();
+	store.openStore();
 	store.act(startWalk);
 	const coords = { latitude: 40.78, longitude: -73.96, accuracy: 5, speed: 1 };
 	await walkTask({ data: { locations: [{ coords, timestamp: Date.now() + 1000 }] }, error: null });

@@ -1,10 +1,10 @@
 import { View } from "react-native";
 import Svg, { Polyline } from "react-native-svg";
-import type { Spot } from "../engine/walk";
+import type { LatLon } from "../engine/route";
 import { LIGHT } from "./theme";
 
 /** The browser version is only for development, so it draws the line without the streets. */
-export function RouteMap({ lines }: { lines: Spot[][]; live?: boolean }) {
+export function RouteMap({ lines }: { lines: LatLon[][]; live?: boolean }) {
 	const all = lines.flat();
 	const first = all[0];
 	if (!first) return null;

@@ -2,7 +2,7 @@ import { ChevronDown, Pencil } from "lucide-react-native";
 import { memo, useState } from "react";
 import { Pressable, View } from "react-native";
 import { Icon } from "@/components/ui/icon";
-import { type Exercise, exercisesOf } from "../engine/query";
+import { type Exercise, sessionExercises } from "../engine/session";
 import type { SetLog } from "../engine/types";
 import { useData } from "../store";
 import { Button } from "./Button";
@@ -64,7 +64,7 @@ export function ExerciseLog({ exercise, onPick }: { exercise: Exercise; onPick: 
 			side={
 				<Tag>
 					{done.length
-						? exercise.open
+						? exercise.isRamp
 							? `${done.length} sets`
 							: `${done.length} of ${exercise.sets.length} sets`
 						: "Skipped"}
@@ -98,7 +98,7 @@ export function SessionLog({ sessionId }: { sessionId: string }) {
 	const [editing, setEditing] = useState<string | null>(null);
 	return (
 		<>
-			{exercisesOf(data, sessionId).map((exercise) => (
+			{sessionExercises(data, sessionId).map((exercise) => (
 				<ExerciseLog key={exercise.ex} exercise={exercise} onPick={setEditing} />
 			))}
 			{editing ? <EditSet id={editing} onClose={() => setEditing(null)} /> : null}

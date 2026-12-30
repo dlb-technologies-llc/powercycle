@@ -3,10 +3,13 @@ import { useState } from "react";
 import { askToNotify } from "../device/notifications";
 import { prepareToWalk } from "../device/walk-tracking";
 import { metersWalked, shownCardio } from "../engine/cardio";
-import { percentOf } from "../engine/maths";
-import { lastCycle, maxFrom, preferredExercise, roundGoal, topSet, workoutState } from "../engine/query";
+import { lastCycle, roundGoal, workoutStatus } from "../engine/cycle";
+import { maxFromSet, topSet } from "../engine/maxes";
+import { preferredExercise } from "../engine/suggestions";
 import type { Cycle } from "../engine/types";
-import { activeWalk, distance, metersIn, startWalk, walkUnit } from "../engine/walk";
+import { activeWalk, startWalk } from "../engine/walk";
+import { distanceUnit, formatDistance, metersPer } from "../engine/walk-stats";
+import { percentOf } from "../engine/weights";
 import type { Plan } from "../plan";
 import { act, useData } from "../store";
 import { WideButton } from "../ui/Button";
@@ -41,7 +44,7 @@ export function Home({ cycle, plan, go }: { cycle: Cycle | null; plan: Plan | nu
 	const wasTest = !!(cycle ?? lastCycle(d))?.program.rounds.some((r) => r.test);
 	const main: Action = plan
 		? {
-				label: plan.live ? "Continue workout" : "Start workout",
+				label: plan.isUnderWay ? "Continue workout" : "Start workout",
 				icon: Play,
 				onPress: () => (plan.start() ? go("workout") : undefined),
 			}
@@ -57,7 +60,7 @@ export function Home({ cycle, plan, go }: { cycle: Cycle | null; plan: Plan | nu
 			others={[
 				...(plan?.other ? [plan.other] : []),
 				{
-					label: walk ? `Walk, ${distance(walk)} ${walk.unit}` : "Start a walk",
+					label: walk ? `Walk, ${formatDistance(walk)} ${walk.unit}` : "Start a walk",
 					icon: Footprints,
 					onPress: () => void goWalk(),
 				},
@@ -89,7 +92,7 @@ export function Home({ cycle, plan, go }: { cycle: Cycle | null; plan: Plan | nu
 
 function Next({ cycle, plan, onChange }: { cycle: Cycle; plan: Plan; onChange: () => void }) {
 	const d = useData();
-	const { at, day, round, testing, live, second, extras, today } = plan;
+	const { position, day, round, isFindingMax, isUnderWay, second, extras, startingLoad } = plan;
 	const max = cycle.maxes[day.lift];
 	const after = [
 		{ slot: day.secondary, name: second },
@@ -100,24 +103,24 @@ function Next({ cycle, plan, onChange }: { cycle: Cycle; plan: Plan; onChange: (
 			<Panel
 				title={day.name}
 				note={
-					testing
+					isFindingMax
 						? "Finding your max. Start light and add weight each set. Stop at a hard set of 3, about RPE 8 or 9."
-						: `Round ${at.round + 1} of ${cycle.program.rounds.length}: ${roundGoal(round.sets).long}, from your ${max} ${cycle.unit} max`
+						: `Round ${position.round + 1} of ${cycle.program.rounds.length}: ${roundGoal(round.sets).long}, from your ${max} ${cycle.unit} max`
 				}
-				side={testing ? undefined : <Tag>{`${round.sets.length} sets`}</Tag>}
+				side={isFindingMax ? undefined : <Tag>{`${round.sets.length} sets`}</Tag>}
 			>
-				{testing ? (
+				{isFindingMax ? (
 					<List>
 						{cycle.program.days.map((x, i) => {
 							const top = topSet(d, cycle, x.lift);
-							const passed = workoutState(d, cycle, at.round, i) === "passed";
+							const passed = workoutStatus(d, cycle, position.round, i) === "skipped";
 							return (
 								<ChoiceRow
 									key={x.lift}
 									label={x.name}
-									detail={top ? `Max ${maxFrom(top)} ${top.unit}` : passed ? "Skipped" : "To do"}
-									selected={at.day === i}
-									onPress={() => (live ? undefined : plan.choose({ round: at.round, day: i }))}
+									detail={top ? `Max ${maxFromSet(top)} ${top.unit}` : passed ? "Skipped" : "To do"}
+									selected={position.day === i}
+									onPress={() => (isUnderWay ? undefined : plan.chooseWorkout({ round: position.round, day: i }))}
 								/>
 							);
 						})}
@@ -134,14 +137,14 @@ function Next({ cycle, plan, onChange }: { cycle: Cycle; plan: Plan; onChange: (
 					/>
 				)}
 			</Panel>
-			{live ? null : (
+			{isUnderWay ? null : (
 				<Panel title="Then">
 					{after.map(({ slot, name }) => (
 						<Row key={slot.key}>
 							<Fill>
 								<Text lines={1}>{name}</Text>
 							</Fill>
-							<Text variant="strong">{today(slot, name)}</Text>
+							<Text variant="strong">{startingLoad(slot, name)}</Text>
 						</Row>
 					))}
 					<WideButton icon={SlidersHorizontal} label="Change exercises" onPress={onChange} />
@@ -155,7 +158,7 @@ function Next({ cycle, plan, onChange }: { cycle: Cycle; plan: Plan; onChange: (
 function Week() {
 	const d = useData();
 	const since = Date.now() - WEEK;
-	const unit = walkUnit(d.settings.unit);
+	const unit = distanceUnit(d.settings.unit);
 	const lifted = Object.values(d.sessions).filter((s) => !s.passed && (s.endedAt ?? 0) > since).length;
 	const rides = shownCardio(d).filter((x) => x.kind === "ride" && x.endedAt > since).length;
 	const meters = metersWalked(d, since);
@@ -166,7 +169,7 @@ function Week() {
 				unboxed
 				items={[
 					{ label: "Lifting", value: String(lifted) },
-					{ label: `${unit === "mi" ? "Miles" : "Km"} walked`, value: (meters / metersIn(unit)).toFixed(1) },
+					{ label: `${unit === "mi" ? "Miles" : "Km"} walked`, value: (meters / metersPer(unit)).toFixed(1) },
 					{ label: "Rides", value: String(rides) },
 				]}
 			/>
@@ -191,10 +194,10 @@ function CyclePanel({ cycle, plan }: { cycle: Cycle; plan: Plan | null }) {
 						weight: lift ? Math.max(d.settings.bar, percentOf(cycle.maxes[lift], pct, cycle.unit)) : 0,
 					};
 				}}
-				stateOf={(r, x) => workoutState(d, cycle, r, x)}
-				current={plan?.at ?? null}
-				disabled={!plan || plan.live}
-				onPick={(spot) => plan?.choose(spot)}
+				stateOf={(r, x) => workoutStatus(d, cycle, r, x)}
+				current={plan?.position ?? null}
+				disabled={!plan || plan.isUnderWay}
+				onPick={(spot) => plan?.chooseWorkout(spot)}
 			/>
 		</Panel>
 	);

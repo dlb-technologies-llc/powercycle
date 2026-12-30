@@ -1,6 +1,7 @@
-import { editSet, setStatus } from "../engine/actions";
-import { increment } from "../engine/maths";
-import { isLight, isRamp, slotOf, TOP_RPE, targetRpe } from "../engine/query";
+import { findSlot, isLightRound, targetRpe } from "../engine/cycle";
+import { isRampSet, TOP_SET_RPE } from "../engine/maxes";
+import { editSet, markSet } from "../engine/sets";
+import { weightStep } from "../engine/weights";
 import { act, useData } from "../store";
 import { Button, WideButton } from "./Button";
 import { ScalePicker } from "./choices";
@@ -17,7 +18,7 @@ export function WeightField({ id }: { id: string }) {
 			title="Pick your own weight"
 			label="weight"
 			value={set.weight}
-			step={increment(set.unit)}
+			step={weightStep(set.unit)}
 			onChange={(weight) => act((d, now) => editSet(d, id, { weight }, now))}
 		/>
 	);
@@ -33,7 +34,7 @@ export function ResultFields({ id }: { id: string }) {
 				title={`Weight, ${set.unit}`}
 				label="weight"
 				value={set.weight}
-				step={increment(set.unit)}
+				step={weightStep(set.unit)}
 				onChange={(weight) => act((d, now) => editSet(d, id, { weight }, now))}
 			/>
 			<NumberField
@@ -55,10 +56,14 @@ export function RpeField({ id }: { id: string }) {
 	const set = d.sets[id];
 	const session = set && d.sessions[set.sessionId];
 	const cycle = session && d.cycles[session.cycleId];
-	const slot = set && slotOf(cycle, session, set.slot);
-	const ramp = !!set && isRamp(d, set);
+	const slot = set && findSlot(cycle, session, set.slot);
+	const ramp = !!set && isRampSet(d, set);
 	if (!set || (set.kind === "main" && !ramp)) return null;
-	const [low, high] = ramp ? TOP_RPE : slot && session ? targetRpe(slot, isLight(cycle, session.round)) : [0, 0];
+	const [low, high] = ramp
+		? TOP_SET_RPE
+		: slot && session
+			? targetRpe(slot, isLightRound(cycle, session.round))
+			: [0, 0];
 	return (
 		<ScalePicker
 			title="RPE"
@@ -75,7 +80,7 @@ export function RpeField({ id }: { id: string }) {
 export function EditSet({ id, onClose }: { id: string; onClose: () => void }) {
 	const set = useData().sets[id];
 	if (!set) return null;
-	const status = (to: "done" | "skipped") => act((d, now) => setStatus(d, id, to, now));
+	const status = (to: "done" | "skipped") => act((d, now) => markSet(d, id, to, now));
 	return (
 		<Sheet title={`${set.exercise}, set ${set.idx + 1}`} onClose={onClose}>
 			<ResultFields id={id} />

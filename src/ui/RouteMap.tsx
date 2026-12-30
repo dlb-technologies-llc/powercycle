@@ -1,7 +1,7 @@
 import { Camera, GeoJSONSource, Layer, Map as MapView } from "@maplibre/maplibre-react-native";
 import { memo } from "react";
 import { View } from "react-native";
-import type { Spot } from "../engine/walk";
+import type { LatLon } from "../engine/route";
 import { DARK, LIGHT } from "./theme";
 
 // Free street maps from OpenStreetMap data, with no account or key. Offline, you still see your line.
@@ -11,14 +11,14 @@ const STYLE = "https://tiles.openfreemap.org/styles/fiord";
  * Your route on a map. `live` follows you; otherwise it shows the whole walk.
  * The walk screen ticks every second, and this only redraws when the route grows.
  */
-export const RouteMap = memo(function RouteMap({ lines, live }: { lines: Spot[][]; live?: boolean }) {
+export const RouteMap = memo(function RouteMap({ lines, live }: { lines: LatLon[][]; live?: boolean }) {
 	const all = lines.flat();
 	const here = all.at(-1);
 	if (!here) return null;
 	const lats = all.map((x) => x[0]);
 	const lons = all.map((x) => x[1]);
 	const pad = 0.0004; // so a very short walk isn't zoomed in to nothing
-	const point = (type: "start" | "end", [lat, lon]: Spot) => ({
+	const point = (type: "start" | "end", [lat, lon]: LatLon) => ({
 		type: "Feature" as const,
 		properties: { type },
 		geometry: { type: "Point" as const, coordinates: [lon, lat] },

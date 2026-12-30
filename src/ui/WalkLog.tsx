@@ -1,6 +1,7 @@
 import { useMemo } from "react";
+import { routeLines } from "../engine/route";
 import type { Walk } from "../engine/types";
-import { clock, distance, routeLines, splitTimes, walkMs, walkPace } from "../engine/walk";
+import { formatDistance, formatDuration, splitTimes, walkMs, walkPace } from "../engine/walk-stats";
 import { Fill, List, Row, Stack } from "./layout";
 import { Panel, Stats } from "./Panel";
 import { RouteMap } from "./RouteMap";
@@ -14,22 +15,24 @@ export function WalkLog({ walk, now = 0, big }: { walk: Walk; now?: number; big?
 	const splits = splitTimes(walk);
 	const name = walk.unit === "mi" ? "Mile" : "Kilometer";
 	const items = [
-		{ label: "Time", value: clock(time) },
+		{ label: "Time", value: formatDuration(time) },
 		{
 			label: big ? `Pace per ${name.toLowerCase()}` : `Per ${name === "Mile" ? "mile" : "km"}`,
-			value: pace ? clock(pace) : "–",
+			value: pace ? formatDuration(pace) : "–",
 		},
 	];
 	return (
 		<Stack gap="m">
 			{big ? (
 				<Stack gap="xs">
-					<Text variant="hero">{distance(walk)}</Text>
+					<Text variant="hero">{formatDistance(walk)}</Text>
 					<Text soft>{walk.unit === "mi" ? "miles" : "kilometers"}</Text>
 				</Stack>
 			) : null}
 			<Stats
-				items={big ? items : [{ label: name === "Mile" ? "Miles" : "Kilometers", value: distance(walk) }, ...items]}
+				items={
+					big ? items : [{ label: name === "Mile" ? "Miles" : "Kilometers", value: formatDistance(walk) }, ...items]
+				}
 			/>
 			<RouteMap lines={lines} live={walk.endedAt === null} />
 			{splits.length ? (
@@ -40,7 +43,7 @@ export function WalkLog({ walk, now = 0, big }: { walk: Walk; now?: number; big?
 								<Fill>
 									<Text>{`${name} ${i + 1}`}</Text>
 								</Fill>
-								<Text variant="strong">{clock(ms)}</Text>
+								<Text variant="strong">{formatDuration(ms)}</Text>
 							</Row>
 						))}
 					</List>

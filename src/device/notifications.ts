@@ -1,8 +1,8 @@
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
-import { activeSession, currentSet } from "../engine/query";
+import { activeSession, currentSet } from "../engine/session";
 import type { Data, Walk } from "../engine/types";
-import { clock, distance, walkMs } from "../engine/walk";
+import { formatDistance, formatDuration, walkMs } from "../engine/walk-stats";
 
 // Phones remember these, so they can't change.
 const REST_CHANNEL = "rest";
@@ -70,7 +70,7 @@ export function showWalkEndedAlert(walk: Walk) {
 		identifier: WALK_ALERT,
 		content: {
 			title: "Walk finished for you",
-			body: `${distance(walk)} ${walk.unit} in ${clock(walkMs(walk, 0))}. Still going? Tap to keep walking.`,
+			body: `${formatDistance(walk)} ${walk.unit} in ${formatDuration(walkMs(walk, 0))}. Still going? Tap to keep walking.`,
 			data: { walk: walk.id },
 		},
 		trigger: { channelId: WALK_CHANNEL },

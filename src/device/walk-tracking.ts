@@ -1,12 +1,12 @@
 import * as Location from "expo-location";
 import * as TaskManager from "expo-task-manager";
-import type { Point } from "../engine/walk";
+import type { GpsPoint } from "../engine/walk-points";
 
 // Follows a walk with the screen off. Android shows a notification the whole time, which is also
 // what lets it work with location allowed only while using the app.
 const TASK = "walk";
 
-let receivePoints: (points: Point[]) => void = () => {};
+let receivePoints: (points: GpsPoint[]) => void = () => {};
 export const onWalkPoints = (receive: typeof receivePoints) => {
 	receivePoints = receive;
 };

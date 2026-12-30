@@ -1,10 +1,13 @@
 import { ArrowLeft, Trash2 } from "lucide-react-native";
 import { useState } from "react";
-import { deleteSession } from "../engine/actions";
 import { CARDIO_NAME, hideCardio, shownCardio } from "../engine/cardio";
-import { isTest, maxFrom, setsOf, topSet } from "../engine/query";
+import { isFindingMaxes } from "../engine/cycle";
+import { maxFromSet, topSet } from "../engine/maxes";
+import { sessionSets } from "../engine/records";
+import { deleteSession } from "../engine/session";
 import type { Cardio, Data, Session, Walk } from "../engine/types";
-import { clock, deleteWalk, distance, metersIn, walkMs, walkUnit } from "../engine/walk";
+import { deleteWalk } from "../engine/walk";
+import { distanceUnit, formatDistance, formatDuration, metersPer, walkMs } from "../engine/walk-stats";
 import { act, clearUndo, useData } from "../store";
 import { ConfirmButton, WideButton } from "../ui/Button";
 import { SessionLog } from "../ui/ExerciseLog";
@@ -17,22 +20,22 @@ import { WalkLog } from "../ui/WalkLog";
 
 const describe = (d: Data, s: Session) => {
 	const program = d.cycles[s.cycleId]?.program;
-	const done = setsOf(d, s.id).filter((x) => x.status === "done");
+	const done = sessionSets(d, s.id).filter((x) => x.status === "done");
 	const best = done
 		.filter((x) => x.kind === "main")
 		.reduce<(typeof done)[number] | null>((m, x) => (!m || x.weight >= m.weight ? x : m), null);
-	const main = setsOf(d, s.id).filter((x) => x.kind === "main");
+	const main = sessionSets(d, s.id).filter((x) => x.kind === "main");
 	const cycle = d.cycles[s.cycleId];
 	const lift = program?.days[s.day]?.lift;
-	const top = isTest(cycle, s.round) && cycle && lift ? topSet(d, cycle, lift) : null;
-	const max = top && maxFrom(top);
+	const top = isFindingMaxes(cycle, s.round) && cycle && lift ? topSet(d, cycle, lift) : null;
+	const max = top && maxFromSet(top);
 	const plan = program?.rounds[s.round]?.sets;
 	return {
 		pcts: main.map((x) =>
 			x.status !== "done" ? null : max ? Math.min(1, x.weight / max) : (plan?.[x.idx]?.pct ?? null),
 		),
 		title: program?.days[s.day]?.name ?? "Workout",
-		detail: `${isTest(cycle, s.round) ? "Finding your max" : `Round ${s.round + 1}`}, ${best ? `best ${best.weight} ${best.unit} × ${best.reps}, ` : ""}${done.length} ${done.length === 1 ? "set" : "sets"}`,
+		detail: `${isFindingMaxes(cycle, s.round) ? "Finding your max" : `Round ${s.round + 1}`}, ${best ? `best ${best.weight} ${best.unit} × ${best.reps}, ` : ""}${done.length} ${done.length === 1 ? "set" : "sets"}`,
 		date: day(s.endedAt ?? s.startedAt),
 	};
 };
@@ -53,7 +56,7 @@ function WalkEntry({ walk, open, onPress }: { walk: Walk; open: boolean; onPress
 						</Text>
 					</Row>
 					<Text variant="small" soft lines={1}>
-						{`${distance(walk)} ${walk.unit} in ${clock(walkMs(walk, 0))}`}
+						{`${formatDistance(walk)} ${walk.unit} in ${formatDuration(walkMs(walk, 0))}`}
 					</Text>
 				</Fill>
 			}
@@ -70,9 +73,9 @@ function WalkEntry({ walk, open, onPress }: { walk: Walk; open: boolean; onPress
 }
 
 function CardioEntry({ entry: x, open, onPress }: { entry: Cardio; open: boolean; onPress: () => void }) {
-	const unit = walkUnit(useData().settings.unit);
-	const far = x.meters === null ? null : (x.meters / metersIn(unit)).toFixed(2);
-	const time = clock(x.endedAt - x.startedAt);
+	const unit = distanceUnit(useData().settings.unit);
+	const far = x.meters === null ? null : (x.meters / metersPer(unit)).toFixed(2);
+	const time = formatDuration(x.endedAt - x.startedAt);
 	return (
 		<Expander
 			open={open}

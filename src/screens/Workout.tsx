@@ -3,24 +3,16 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { ArrowLeft, Check, Flag, Play, Plus, Repeat2, Undo2 } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { Platform, useWindowDimensions } from "react-native";
-import * as a from "../engine/actions";
-import { estimateMax, increment, roundTo } from "../engine/maths";
-import {
-	currentSet,
-	type Exercise,
-	exercisesOf,
-	isLight,
-	isRamp,
-	isTest,
-	maxFrom,
-	preferredExercise,
-	prefill,
-	TOP_RPE,
-	targetRpe,
-	topSet,
-	trainingMs,
-} from "../engine/query";
+import { addExtra, swapExercise } from "../engine/build-session";
+import { isFindingMaxes, isLightRound, targetRpe } from "../engine/cycle";
+import { isRampSet, maxFromSet, TOP_SET_RPE, topSet } from "../engine/maxes";
+import { endRest, trainingMs } from "../engine/rest";
+import { currentSet, type Exercise, focusExercise, sessionExercises } from "../engine/session";
+import { completeSet, finishRamp, skipExercise, skipRemaining, skipSet } from "../engine/sets";
+import { finishSession } from "../engine/start-finish";
+import { preferredExercise, suggestSet } from "../engine/suggestions";
 import type { Data, Rest, Session, SetLog } from "../engine/types";
+import { estimateMax, roundTo, weightStep } from "../engine/weights";
 import { act, actUndoable, clearUndo, undo, useCanUndo, useData } from "../store";
 import { Button, WideButton } from "../ui/Button";
 import { EditSet, ResultFields, RpeField, WeightField } from "../ui/EditSet";
@@ -67,15 +59,15 @@ function useRest(rest: Rest | null) {
 
 /** What an all-out set says about your max. */
 function maxNote(d: Data, s: SetLog) {
-	if (isRamp(d, s)) {
+	if (isRampSet(d, s)) {
 		if (s.reps < 1 || s.reps > 10) return null;
 		return s.rpe === null || s.rpe < 7
 			? "Pick an RPE. It's used to work out your max."
-			: `Estimated max ${maxFrom(s)} ${s.unit}`;
+			: `Estimated max ${maxFromSet(s)} ${s.unit}`;
 	}
 	if (!s.amrap || s.reps < 1) return null;
 	if (s.reps > 10) return "Too many reps to estimate a max from.";
-	return `Estimated max ${roundTo(estimateMax(s.weight, s.reps), increment(s.unit))} ${s.unit}`;
+	return `Estimated max ${roundTo(estimateMax(s.weight, s.reps), weightStep(s.unit))} ${s.unit}`;
 }
 
 type Props = { session: Session; exercises: Exercise[]; onLeave: () => void };
@@ -87,7 +79,7 @@ export function Workout({ session, onLeave }: { session: Session; onLeave: () =>
 	}, []);
 	const d = useData();
 	const set = currentSet(d, session);
-	const props = { session, exercises: exercisesOf(d, session.id), onLeave };
+	const props = { session, exercises: sessionExercises(d, session.id), onLeave };
 	return set ? <Lift set={set} {...props} /> : <Summary {...props} />;
 }
 
@@ -106,11 +98,11 @@ function Lift({ session, set, exercises, onLeave }: Props & { set: SetLog }) {
 	const day = cycle?.program.days[session.day];
 	const slot = day && [day.secondary, ...day.extras].find((x) => x.key === set.slot);
 	const round = cycle?.program.rounds[session.round];
-	const testing = isTest(cycle, session.round);
-	const ramp = isRamp(d, set);
+	const testing = isFindingMaxes(cycle, session.round);
+	const ramp = isRampSet(d, set);
 	const pct = set.kind === "main" && !ramp ? round?.sets[set.idx]?.pct : undefined;
 	const target = repsPlan(set);
-	const light = isLight(cycle, session.round);
+	const light = isLightRound(cycle, session.round);
 	const rpe = slot && `RPE ${targetRpe(slot, light).join("–")}`;
 	// While resting, the set you just did stays open for correcting, even if it was another exercise.
 	const resting = last !== undefined;
@@ -130,10 +122,10 @@ function Lift({ session, set, exercises, onLeave }: Props & { set: SetLog }) {
 	const pick = (ex: number) => {
 		if (exercises.find((e) => e.ex === ex)?.sets.some((x) => x.status === "pending")) {
 			setLooking(resting ? ex : null);
-			act((x, now) => a.focusExercise(x, session.id, ex, now));
+			act((x, now) => focusExercise(x, session.id, ex, now));
 		} else setLooking(ex);
 	};
-	const past = cycle && day && slot && set.idx === 0 ? prefill(d, cycle, day.lift, slot, set.exercise, light) : null;
+	const past = cycle && day && slot && set.idx === 0 ? suggestSet(d, cycle, day.lift, slot, set.exercise, light) : null;
 	const before =
 		past?.last &&
 		`Last time ${load(past.last.weight, past.last.reps)}${past.last.rpe ? `, RPE ${past.last.rpe}` : ""}.`;
@@ -152,16 +144,16 @@ function Lift({ session, set, exercises, onLeave }: Props & { set: SetLog }) {
 		spokenLabel: "Start next set",
 		icon: Play,
 		pct,
-		onPress: () => once(() => act(a.endRest)),
+		onPress: () => once(() => act(endRest)),
 	};
 	const top: Action = {
 		label: "That's my top set",
 		icon: Flag,
-		onPress: () => once(() => actUndoable((x, now) => a.finishRamp(x, session.id, now))),
+		onPress: () => once(() => actUndoable((x, now) => finishRamp(x, session.id, now))),
 	};
 	const canStop = ramp && set.idx > 0;
 	// Once a set was hard, stopping is the main button. Going again is still one tap.
-	const stopFirst = canStop && resting && !changing && (last.rpe ?? 0) >= TOP_RPE[0];
+	const stopFirst = canStop && resting && !changing && (last.rpe ?? 0) >= TOP_SET_RPE[0];
 
 	return (
 		<>
@@ -179,7 +171,7 @@ function Lift({ session, set, exercises, onLeave }: Props & { set: SetLog }) {
 								label: "Done",
 								icon: Check,
 								pct,
-								onPress: () => once(() => actUndoable((x, now) => a.completeSet(x, set.id, now))),
+								onPress: () => once(() => actUndoable((x, now) => completeSet(x, set.id, now))),
 							}
 				}
 				others={[
@@ -193,7 +185,7 @@ function Lift({ session, set, exercises, onLeave }: Props & { set: SetLog }) {
 								{
 									label: `Skip set ${set.idx + 1}`,
 									spokenLabel: "Skip set",
-									onPress: () => once(() => actUndoable((x, now) => a.skipSet(x, set.id, now))),
+									onPress: () => once(() => actUndoable((x, now) => skipSet(x, set.id, now))),
 								},
 								{
 									label: after ? "Next lift" : "Finish",
@@ -202,8 +194,8 @@ function Lift({ session, set, exercises, onLeave }: Props & { set: SetLog }) {
 										once(() =>
 											actUndoable((x, now) =>
 												after
-													? a.focusExercise(a.skipExercise(x, session.id, set.ex, now), session.id, after.ex, now)
-													: a.skipRemaining(x, session.id, now),
+													? focusExercise(skipExercise(x, session.id, set.ex, now), session.id, after.ex, now)
+													: skipRemaining(x, session.id, now),
 											),
 										),
 								},
@@ -318,7 +310,7 @@ function Lift({ session, set, exercises, onLeave }: Props & { set: SetLog }) {
 					current={set.exercise}
 					onClose={() => setSwapping(false)}
 					onPick={(name) => {
-						actUndoable((x, now) => a.swapExercise(x, session.id, set.ex, name, now));
+						actUndoable((x, now) => swapExercise(x, session.id, set.ex, name, now));
 						setSwapping(false);
 					}}
 				/>
@@ -358,19 +350,19 @@ function Summary({ session, exercises, onLeave }: Props) {
 		.filter((s) => s.amrap && s.reps <= 10)
 		.sort((x, y) => estimateMax(y.weight, y.reps) - estimateMax(x.weight, x.reps))[0];
 	const finish = () => {
-		act((x, now) => a.finishSession(x, session.id, now));
+		act((x, now) => finishSession(x, session.id, now));
 		clearUndo();
 		onLeave();
 	};
 	const minutes = last ? Math.max(1, Math.round(trainingMs(session, done) / 60_000)) : 0;
 	const volume = done.reduce((sum, s) => sum + s.weight * s.reps, 0);
 	const cycle = d.cycles[session.cycleId];
-	const testing = isTest(cycle, session.round);
+	const testing = isFindingMaxes(cycle, session.round);
 	const tested = testing && cycle && day ? topSet(d, cycle, day.lift) : null;
 	const max = tested
-		? maxFrom(tested)
+		? maxFromSet(tested)
 		: best
-			? roundTo(estimateMax(best.weight, best.reps), increment(best.unit))
+			? roundTo(estimateMax(best.weight, best.reps), weightStep(best.unit))
 			: null;
 	const note = !done.length
 		? "Nothing logged, so finishing won't save this workout."
@@ -405,14 +397,14 @@ function Summary({ session, exercises, onLeave }: Props) {
 			{done.length && extras.length ? (
 				<Panel
 					title="Add an accessory"
-					note={`${isLight(d.cycles[session.cycleId], session.round) ? "Two" : "Three"} sets each.`}
+					note={`${isLightRound(d.cycles[session.cycleId], session.round) ? "Two" : "Three"} sets each.`}
 				>
 					{extras.map((x) => (
 						<WideButton
 							key={x.key}
 							icon={Plus}
 							label={preferredExercise(d, x)}
-							onPress={() => actUndoable((y, now) => a.addExtra(y, session.id, x.key, now))}
+							onPress={() => actUndoable((y, now) => addExtra(y, session.id, x.key, now))}
 						/>
 					))}
 				</Panel>

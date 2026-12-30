@@ -1,6 +1,6 @@
-import type { Point } from "../engine/walk";
+import type { GpsPoint } from "../engine/walk-points";
 
-let receivePoints: (points: Point[]) => void = () => {};
+let receivePoints: (points: GpsPoint[]) => void = () => {};
 export const onWalkPoints = (receive: typeof receivePoints) => {
 	receivePoints = receive;
 };

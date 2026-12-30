@@ -1,7 +1,7 @@
 import { Pressable, View } from "react-native";
 import { Text as BaseText } from "@/components/ui/text";
 import { cn } from "@/lib/utils";
-import { roundGoal, type SlotState } from "../engine/query";
+import { roundGoal, type WorkoutStatus } from "../engine/cycle";
 import type { Cycle } from "../engine/types";
 import { Text } from "./Text";
 import { heat, onHeat } from "./theme";
@@ -19,7 +19,7 @@ export const CycleTable = ({
 }: {
 	cycle: Cycle;
 	topSet: (round: number, day: number) => { weight: number; pct: number };
-	stateOf: (round: number, day: number) => SlotState;
+	stateOf: (round: number, day: number) => WorkoutStatus;
 	/** The workout that's up next. */
 	current: Spot | null;
 	disabled: boolean;
@@ -52,7 +52,7 @@ export const CycleTable = ({
 						<Pressable
 							key={lift}
 							role="button"
-							aria-label={`Round ${round + 1}, ${name}, ${state === "done" ? "done" : state === "passed" ? "skipped" : "to do"}`}
+							aria-label={`Round ${round + 1}, ${name}, ${state === "done" ? "done" : state === "skipped" ? "skipped" : "to do"}`}
 							disabled={disabled}
 							hitSlop={2}
 							onPress={() => onPick({ round, day })}
@@ -63,10 +63,10 @@ export const CycleTable = ({
 							style={state === "done" ? { backgroundColor: heat(pct) } : undefined}
 						>
 							<BaseText
-								className={cn("text-[15px] font-semibold tabular-nums", state === "passed" && "text-muted-foreground")}
+								className={cn("text-[15px] font-semibold tabular-nums", state === "skipped" && "text-muted-foreground")}
 								style={state === "done" ? { color: onHeat(pct) } : undefined}
 							>
-								{state === "passed" ? "–" : weight}
+								{state === "skipped" ? "–" : weight}
 							</BaseText>
 						</Pressable>
 					);

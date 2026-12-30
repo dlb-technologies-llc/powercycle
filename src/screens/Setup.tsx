@@ -1,10 +1,11 @@
 import { ArrowLeft } from "lucide-react-native";
 import { useState } from "react";
-import { startCycle } from "../engine/actions";
-import { convert, increment } from "../engine/maths";
-import { lastCycle, suggestMaxes } from "../engine/query";
+import { lastCycle } from "../engine/cycle";
+import { suggestMaxes } from "../engine/maxes";
 import { sampleData } from "../engine/sample";
+import { startCycle } from "../engine/start-finish";
 import { LIFTS, type Lift, type Maxes, type Unit } from "../engine/types";
+import { convertWeight, weightStep } from "../engine/weights";
 import { findMaxes, prime } from "../programs/prime";
 import { act, clearUndo, getData, switchProfile, useProfile } from "../store";
 import { Button, WideButton } from "../ui/Button";
@@ -32,7 +33,7 @@ export function Setup({ onDone, onBack }: { onDone: () => void; onBack: () => vo
 	const tested = !!prev?.program.rounds.some((r) => r.test);
 	const [unit, setUnit] = useState<Unit>(prev?.unit ?? d.settings.unit);
 	const initial = (u: Unit): Maxes => {
-		const one = (l: Lift) => (found && prev ? convert(found[l].suggested, prev.unit, u) : START[u][l]);
+		const one = (l: Lift) => (found && prev ? convertWeight(found[l].suggested, prev.unit, u) : START[u][l]);
 		return { squat: one("squat"), bench: one("bench"), deadlift: one("deadlift"), press: one("press") };
 	};
 	const [maxes, setMaxes] = useState(() => initial(unit));
@@ -100,7 +101,7 @@ export function Setup({ onDone, onBack }: { onDone: () => void; onBack: () => vo
 							note={why(l) ?? undefined}
 							label={`${NAME[l]} max`}
 							value={maxes[l]}
-							step={increment(unit)}
+							step={weightStep(unit)}
 							onChange={(max) => setMaxes((x) => ({ ...x, [l]: max }))}
 						/>
 					))}

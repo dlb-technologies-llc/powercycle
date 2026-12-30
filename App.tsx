@@ -13,7 +13,8 @@ import "./src/global.css";
 import { refreshPeloton } from "./src/device/health-connect";
 import { onWalkAlertTapped, setUpNotifications } from "./src/device/notifications";
 import { watchForUpdates } from "./src/device/updates";
-import { activeCycle, activeSession } from "./src/engine/query";
+import { activeCycle } from "./src/engine/cycle";
+import { activeSession } from "./src/engine/session";
 import { activeWalk } from "./src/engine/walk";
 import { usePlan } from "./src/plan";
 import { Exercises } from "./src/screens/Exercises";
@@ -23,7 +24,17 @@ import { Settings } from "./src/screens/Settings";
 import { Setup } from "./src/screens/Setup";
 import { Walk } from "./src/screens/Walk";
 import { Workout } from "./src/screens/Workout";
-import { act, dismissError, getData, open, switchProfile, tidy, useData, useError, useProfile } from "./src/store";
+import {
+	act,
+	closeStale,
+	dismissError,
+	getData,
+	openStore,
+	switchProfile,
+	useData,
+	useError,
+	useProfile,
+} from "./src/store";
 import { ErrorBanner } from "./src/ui/messages";
 import { Screen as Page, ScreenBanner } from "./src/ui/Screen";
 import { Text } from "./src/ui/Text";
@@ -32,7 +43,7 @@ Uniwind.setTheme("dark");
 SplashScreen.preventAutoHideAsync();
 let failure: string | null = null;
 try {
-	open();
+	openStore();
 } catch (e) {
 	failure = e instanceof Error ? e.message : String(e);
 }
@@ -106,7 +117,7 @@ function Main() {
 		refresh();
 		const sub = AppState.addEventListener("change", (state) => {
 			if (state !== "active") return;
-			act(tidy);
+			act(closeStale);
 			refresh();
 		});
 		return () => sub.remove();
@@ -129,7 +140,7 @@ function Main() {
 	const page =
 		screen === "workout" && session ? (
 			<Workout session={session} onLeave={home} />
-		) : screen === "exercises" && plan && !plan.live ? (
+		) : screen === "exercises" && plan && !plan.isUnderWay ? (
 			<Exercises plan={plan} onStart={start} onBack={home} />
 		) : screen === "walk" && walkId ? (
 			<Walk key={walkId} id={walkId} onLeave={home} />

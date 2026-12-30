@@ -1,8 +1,10 @@
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
-import * as a from "../src/engine/actions";
 import { saveCardio } from "../src/engine/cardio";
-import { activeSession, currentSet } from "../src/engine/query";
+import { changeSettings } from "../src/engine/records";
+import { activeSession, currentSet, deleteSession } from "../src/engine/session";
+import { completeSet, editSet } from "../src/engine/sets";
+import { startCycle, startSession } from "../src/engine/start-finish";
 import { emptyData } from "../src/engine/types";
 import { addPoints, pauseWalk, startWalk } from "../src/engine/walk";
 import { prime } from "../src/programs/prime";
@@ -30,12 +32,12 @@ test("everything survives a restart, including changes, deletes and undo", () =>
 		d = next;
 		expect(load(db)).toEqual(d);
 	};
-	step(a.startCycle(d, prime, "kg", { squat: 142.5, bench: 100, deadlift: 180, press: 60 }, T));
-	step(a.startSession(d, 0, 0, T));
+	step(startCycle(d, prime, "kg", { squat: 142.5, bench: 100, deadlift: 180, press: 60 }, T));
+	step(startSession(d, 0, 0, T));
 	const session = activeSession(d) ?? expect.unreachable();
 	const set = currentSet(d, session) ?? expect.unreachable();
 	const before = d;
-	step(a.completeSet(a.editSet(d, set.id, { weight: 62.5, reps: 9 }, T), set.id, T));
+	step(completeSet(editSet(d, set.id, { weight: 62.5, reps: 9 }, T), set.id, T));
 	const ride = { id: "r", kind: "ride", title: "Ride", startedAt: T, endedAt: T + 9, meters: null } as const;
 	step(saveCardio(d, [{ ...ride, calories: 200, heartRate: null, updatedAt: T }]));
 	step(startWalk(d, T));
@@ -43,13 +45,13 @@ test("everything survives a restart, including changes, deletes and undo", () =>
 	step(addPoints(d, [{ lat: 40.7802, lon: -73.96, at: T + 20_000, accuracy: 5, speed: 1 }]));
 	step(pauseWalk(d, T + 30_000));
 	step(before);
-	step(a.deleteSession(d, session.id));
+	step(deleteSession(d, session.id));
 });
 
 test("a failed write changes nothing", () => {
 	const db = open();
 	migrate(db);
-	const d = a.startCycle(emptyData(), prime, "lb", { squat: 1, bench: 1, deadlift: 1, press: 1 }, T);
+	const d = startCycle(emptyData(), prime, "lb", { squat: 1, bench: 1, deadlift: 1, press: 1 }, T);
 	let calls = 0;
 	const flaky: Db = {
 		...db,
@@ -58,7 +60,7 @@ test("a failed write changes nothing", () => {
 			db.run(q, p);
 		},
 	};
-	const changed = a.changeSettings(d, { bar: 35 });
+	const changed = changeSettings(d, { bar: 35 });
 	expect(() => save(flaky, emptyData(), changed)).toThrow("disk full");
 	expect(load(db)).toEqual(emptyData());
 });
@@ -73,8 +75,8 @@ test("data from the first release upgrades with nothing lost", () => {
 	const db = open();
 	db.exec(MIGRATIONS[0] ?? "");
 	db.exec("PRAGMA user_version = 1");
-	const d = a.startSession(
-		a.startCycle(emptyData(), prime, "lb", { squat: 315, bench: 225, deadlift: 405, press: 135 }, T),
+	const d = startSession(
+		startCycle(emptyData(), prime, "lb", { squat: 315, bench: 225, deadlift: 405, press: 135 }, T),
 		0,
 		0,
 		T,

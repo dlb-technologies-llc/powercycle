@@ -1,5 +1,5 @@
 import { expect, mock, test } from "bun:test";
-import { startCycle, startSession } from "../src/engine/actions";
+import { startCycle, startSession } from "../src/engine/start-finish";
 import { emptyData } from "../src/engine/types";
 import { prime } from "../src/programs/prime";
 
